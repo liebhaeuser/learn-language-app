@@ -209,12 +209,22 @@ const prog=c=>c.items.length?Math.round(c.items.reduce((s,i)=>s+(i.level||0),0)/
 const unlocked=g=>S.demo||S.points>=g.need;
 
 let toastT;
-function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2600)}
+function toast(t,ms){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),ms||2600)}
 function updPts(){$('#ptsN').textContent=S.points}
 function addPts(n){if(!n)return;const before=S.points;S.points+=n;if(R)R.pts+=n;save();updPts();
  const p=document.createElement('span');p.className='plus';p.textContent='+'+n;$('#pts').appendChild(p);setTimeout(()=>p.remove(),1000);
  const g=GAMES.find(g=>before<g.need&&S.points>=g.need&&!S.demo);if(g)toast('Neues Spiel freigeschaltet: '+g.n+'!')}
-function say(t,l){try{const s=window.speechSynthesis;if(!s||!t)return;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=VOICE[l]||l;u.rate=S.slow?.7:.95;const v=s.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith(l));if(v)u.voice=v;s.speak(u)}catch(e){}}
+let VOICES=[];const warned={};
+const nl=s=>(s||'').toLowerCase().replace('_','-');
+function loadVoices(){try{VOICES=window.speechSynthesis?speechSynthesis.getVoices()||[]:[]}catch(e){VOICES=[]}if(view==='home'&&$('#vinfo'))showVoice()}
+function voiceFor(l){const c=nl(VOICE[l]),m=VOICES.filter(v=>nl(v.lang).startsWith(l));
+ return m.find(v=>nl(v.lang)===c&&v.localService)||m.find(v=>nl(v.lang)===c)||m.find(v=>v.localService)||m[0]||null}
+function showVoice(){const el=$('#vinfo');if(!el)return;const l=book().lang,v=voiceFor(l);
+ el.textContent=!VOICES.length?'':v?'Stimme für '+LANGN[l]+': '+v.name:'Keine Stimme für '+LANGN[l]+' gefunden – siehe Hinweis unten'}
+function say(t,l){try{const s=window.speechSynthesis;if(!s||!t)return;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=VOICE[l]||l;u.rate=S.slow?.7:.95;
+ if(!VOICES.length)loadVoices();const v=voiceFor(l);if(v)u.voice=v;
+ else if(VOICES.length&&!warned[l]){warned[l]=1;toast('Keine Stimme für '+LANGN[l]+' auf diesem Gerät. Android: Einstellungen → Sprachausgabe → Sprachdaten installieren.',6000)}
+ s.speak(u)}catch(e){}}
 const spk=(t,l)=>`<button class="ico" data-act="say" data-t="${esc(t)}" data-l="${l}" aria-label="Vorlesen">${ICON.spk}</button>`;
 
 /* ---------- Prüfen ---------- */
@@ -240,7 +250,9 @@ V.home=()=>{const b=book(),all=items(b),un=GAMES.filter(unlocked).length,tp=all.
  <div class="chs">${b.chapters.map(c=>{const p=prog(c);return`<div class="ch"><div class="chh"><b>${esc(c.title)}</b><span>${c.items.length}</span></div><div class="bar"><i style="width:${p}%"></i></div><small>${p}% gelernt</small></div>`}).join('')}</div>
  <div class="row2"><button class="tile" data-act="games">${ICON.game}<b>Spiele</b><small>${un} von 4 freigeschaltet</small></button><button class="tile" data-act="words">${ICON.list}<b>Vokabeln</b><small>ansehen und ergänzen</small></button></div>
  <div class="setts"><label><input type="checkbox" data-set="auto" ${S.auto?'checked':''}> automatisch vorlesen</label><label><input type="checkbox" data-set="slow" ${S.slow?'checked':''}> langsam sprechen</label></div>
- <p class="note">Demo mit selbst erstellten Beispielvokabeln, nicht aus den Büchern. Daten bleiben nur in diesem Browser.</p>`};
+ <p class="note" id="vinfo"></p>
+ <p class="note">Klingt die Aussprache falsch oder mit Akzent, fehlt am Handy die passende Stimme. Android: Einstellungen → System → Sprachen → Sprachausgabe (Text-in-Sprache) → Google-Sprachausgabe → Sprachdaten installieren → Französisch bzw. Englisch (UK) laden.</p>
+ <p class="note">Demo mit selbst erstellten Beispielvokabeln, nicht aus den Büchern. Daten bleiben nur in diesem Browser.</p>`;showVoice()};
 V.setup=()=>{const b=book();if(!SET||SET.book!==b.id)SET={book:b.id,ch:new Set(b.chapters.map(c=>c.id)),min:5,mode:'mix',dir:'fd'};
  const chip=(act,v,label,on)=>`<button class="chip" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
  main.innerHTML=`<h2>Lerneinheit einrichten</h2>
@@ -396,7 +408,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
 document.addEventListener('keydown',e=>{if(view!=='run'||!R||e.target.tagName==='INPUT')return;const n=+e.key;
  if(n>=1&&n<=4){const o=document.querySelectorAll('#q .opt')[n-1];if(o&&!o.disabled)o.click()}
  else if(e.key===' '){const f=$('#fa [data-act=flip]');if(f){e.preventDefault();f.click()}}});
-try{window.speechSynthesis&&speechSynthesis.getVoices()}catch(e){}
+loadVoices();try{window.speechSynthesis&&speechSynthesis.addEventListener('voiceschanged',loadVoices)}catch(e){}
 updPts();go('home');
 }
 </script>
