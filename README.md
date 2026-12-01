@@ -26,6 +26,21 @@ Daten werden nur im Browser gespeichert (localStorage).
 Online-Version der Demo: https://claude.ai/artifact/EovwAHbf3ErVR7EAbQL4Ls
 Planungs-Whiteboard: https://claude.ai/artifact/3KfbpGtnBw9ZRa8Hofy3qS
 
+## Demo im Heimnetz am Handy testen
+
+Im Terminal am Mac:
+
+```
+./serve.sh
+```
+
+Das Skript zeigt die Adresse an (z. B. `http://192.168.1.23:8080`). Diese am Handy in Chrome öffnen –
+Handy und Mac müssen im selben WLAN sein. Fragt macOS beim ersten Start, ob `python3` eingehende
+Verbindungen annehmen darf: „Erlauben“. Beenden mit Ctrl+C.
+
+Hinweis: Der Server läuft über http, nicht https. Für die Demo reicht das. Kamera, Bewegungssensor
+und Installation als App funktionieren am Handy erst über https (später über GitHub Pages).
+
 ## Nächste Schritte
 
 Siehe `docs/plan-v1.md`, Abschnitt „Umsetzung in Etappen“ – als Nächstes: Grundgerüst als PWA
