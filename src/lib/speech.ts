@@ -33,6 +33,28 @@ type Session = Awaited<ReturnType<PiperMod['TtsSession']['create']>>;
 let sess: { id: string; p: Promise<Session> } | null = null;
 let pchain: Promise<unknown> = Promise.resolve();
 const serial = <T,>(f: () => Promise<T>): Promise<T> => { const r = pchain.then(f, f); pchain = r.catch(() => undefined); return r; };
+/* Die Bibliothek kann hängen (Fehler im Aussprache-Modul werden nicht weitergegeben).
+   Darum ein Zeitlimit: danach Sitzung verwerfen und auf die Gerätestimme ausweichen. */
+const PREDICT_MS = 20000;
+let slowNote = false;
+function resetPiper() { sess = null; pchain = Promise.resolve(); void piper().then(m => { m.TtsSession._instance = null; }); }
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((res, rej) => {
+    const t = setTimeout(() => {
+      resetPiper();
+      if (!slowNote) { slowNote = true; piperIssue = 'Piper hat zu lange gebraucht – es spricht vorerst die Gerätestimme. Tipp für Vanadium: im ⋮-Menü „JavaScript JIT“ für diese Seite erlauben, das macht Piper deutlich schneller.'; changed(); }
+      rej(new Error('Zeitüberschreitung'));
+    }, ms);
+    p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+  });
+}
+/** Letztes Problem mit Piper (für einen Hinweis in den Einstellungen). */
+export let piperIssue = '';
+/* Aussprache-Regeln (eSpeak), die die Bibliothek erst beim ersten Sprechen lädt – vorab holen. */
+const PHON_BASE = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize';
+async function prefetchPhonemizer() {
+  await Promise.all(['.wasm', '.data'].map(async ext => { const r = await fetch(PHON_BASE + ext); if (!r.ok) throw new Error('Aussprache-Daten nicht ladbar (' + r.status + ')'); await r.arrayBuffer(); }));
+}
 async function session(id: string, onProgress?: (f: number) => void): Promise<Session> {
   if (sess?.id === id) return sess.p;
   const m = await piper();
@@ -95,7 +117,9 @@ export async function installVoice(l: SpeakLang, onProgress: (f: number) => void
   // Lädt Modell + Konfiguration (wird im OPFS gespeichert) und startet das Modell einmal –
   // erst wenn das klappt, gilt die Stimme als bereit.
   const voiceId = id;
-  await serial(() => session(voiceId, onProgress));
+  await serial(() => session(voiceId, f => onProgress(f * 0.9)));
+  await prefetchPhonemizer(); onProgress(1);
+  piperIssue = ''; slowNote = false;
   ready.add(id); changed();
   return id;
 }
@@ -105,14 +129,27 @@ async function piperWav(text: string, l: SpeakLang): Promise<Blob | null> {
   const key = id + '|' + text;
   const cached = await audioGet(key);
   if (cached) return cached;
-  const wav = await serial(async () => (await session(id)).predict(text));
+  const t0 = performance.now();
+  const wav = await withTimeout(serial(async () => (await session(id)).predict(text)), (wsVoice(l) ? PREDICT_MS : 120000) + text.length * 150);
+  console.debug('[piper]', Math.round(performance.now() - t0), 'ms für', JSON.stringify(text));
   void audioPut(key, wav);
   return wav;
 }
 /** Aufnahmen im Hintergrund vorab erzeugen, damit das Abspielen beim Lernen sofort geht. */
+let warmGen = 0, speaking = 0;
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 export async function warmAudio(texts: string[], l: SpeakLang) {
   if (!piperReady(l)) return;
-  for (const t of texts) { try { await piperWav(t, l); } catch { return; } }
+  const gen = ++warmGen;
+  for (const t of texts) {
+    // Vorrang für das, was gerade angehört werden soll; Pausen halten die Oberfläche bedienbar
+    do { await sleep(300); } while (speaking && gen === warmGen);
+    if (gen !== warmGen) return;
+    const t0 = performance.now();
+    try { await piperWav(t, l); } catch { return; }
+    // Zu langsam (z. B. WebAssembly ohne JIT): nicht vorab erzeugen, nur bei Bedarf
+    if (performance.now() - t0 > 2500) { console.debug('[piper] Vorab-Erzeugen abgebrochen (zu langsam)'); return; }
+  }
 }
 
 /* ---------- Abspielen ---------- */
@@ -134,7 +171,8 @@ function play(text: string, l: SpeakLang, slow: boolean): Promise<void> {
       const set = store.get().settings;
       const rate = slow ? (set.slow ? 0.55 : 0.68) : (set.slow ? 0.8 : 1);
       let blob: Blob | null = null;
-      try { blob = await piperWav(text, l); } catch { blob = null; }
+      speaking++;
+      try { blob = await piperWav(text, l); } catch { blob = null; } finally { speaking--; }
       if (blob) {
         const a = new Audio(URL.createObjectURL(blob));
         a.playbackRate = rate;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LANGN, store, useData, type SpeakLang } from '../state';
 import { toast } from '../ui';
-import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
+import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
 
 const SAMPLE: Record<SpeakLang, string> = { fr: 'Bonjour ! Je m’appelle Léa.', en: 'Hello! Nice to meet you.', de: 'Hallo! Schön, dich kennenzulernen.' };
@@ -50,6 +50,7 @@ export function Settings() {
       <h3>Piper-Stimmen</h3>
       <p className="note" style={{ marginTop: 6 }}>Natürlich klingende Stimmen, die direkt auf dem Gerät laufen – auch ohne Internet. Die passende Stimme wird automatisch gewählt. Jede Stimme wird einmal heruntergeladen, am besten im WLAN.</p>
       {blocked && <p className="warnbox" role="alert">{blocked}</p>}
+      {!blocked && piperIssue && <p className="warnbox" role="status">{piperIssue}</p>}
       {LANGS.map(l => {
         const id = d.settings.voices[l], ready = piperReady(l), p = prog[l];
         const ws = wsVoice(l);
