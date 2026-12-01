@@ -204,3 +204,10 @@ body[data-view=run] .tabs,body[data-view=game] .tabs{display:none}
 .newbook input,.newbook select{font:inherit;font-size:17px;font-weight:400;padding:12px 16px;border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:16px;background:var(--paper2);color:var(--ink);min-height:52px;width:100%}
 .newbook input:focus,.newbook select:focus{box-shadow:inset 0 0 0 2px var(--blue);outline:none}
 .toast button{flex:0 0 auto;white-space:nowrap}
+
+/* Chapter (unit) management */
+.chhead{display:flex;align-items:center;justify-content:space-between;gap:8px}.chhead h3{margin:0;min-width:0;overflow-wrap:anywhere}
+.chtools{display:flex;gap:2px;flex:0 0 auto}
+.chtools .ico:disabled{opacity:.3;cursor:default}
+.chedit{margin-bottom:8px}
+.chtools .ico{background:transparent;width:38px;height:38px;border-radius:12px}.chtools .ico:not(:disabled):hover{background:var(--soft)}

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { book, LANGN, store, useData } from '../state';
+import { book, LANGN, store, useData, type Book, type Chapter } from '../state';
 import { ask, nav, toast } from '../ui';
 import { isSent, norm, uid } from '../lib/text';
 import { warmAudio } from '../lib/speech';
@@ -56,7 +56,7 @@ export function Words() {
         placeholder={'Eine Vokabel pro Zeile, z. B.\nla rue - die Straße\nle vélo = das Fahrrad'} /><button className="btn">Zeilen erkennen</button></form>}
     </section>
 
-    {b.chapters.map(c => <section key={c.id} className="card"><h3>{c.title}</h3>
+    {b.chapters.map((c, ci) => <section key={c.id} className="card"><ChapterHead b={b} c={c} i={ci} />
       <ul className="wl">{c.items.map(i => <li key={i.id}>
         <span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span>
         <span className="t" lang={b.lang}>{i.term}</span>
@@ -88,4 +88,41 @@ function AddForm({ lang, onAdd }: { lang: 'fr' | 'en'; onAdd: (t: string, tr: st
     <input name="tr" value={tr} onChange={e => setTr(e.target.value)} placeholder="Deutsch" required aria-label="Deutsch" />
     <button className="btn">Hinzufügen</button>
   </form>;
+}
+
+/* Chapter (unit) header with rename, move and delete actions. */
+function ChapterHead({ b, c, i }: { b: Book; c: Chapter; i: number }) {
+  const [edit, setEdit] = useState(false);
+  const [name, setName] = useState(c.title);
+  const n = b.chapters.length;
+  const move = (dir: -1 | 1) => store.update(() => {
+    const j = i + dir; if (j < 0 || j >= n) return;
+    [b.chapters[i], b.chapters[j]] = [b.chapters[j], b.chapters[i]];
+  });
+  const remove = () => {
+    const doIt = () => {
+      const idx = b.chapters.indexOf(c); if (idx < 0) return;
+      store.update(() => { b.chapters.splice(idx, 1); });
+      toast('Gelöscht: ' + c.title, 6000, { label: 'Rückgängig', fn: () => store.update(() => { b.chapters.splice(Math.min(idx, b.chapters.length), 0, c); }) });
+    };
+    if (c.items.length) ask('„' + c.title + '“ mit ' + c.items.length + ' Einträgen löschen?', 'Löschen', doIt); else doIt();
+  };
+  if (edit) return <form className="add chedit" onSubmit={e => {
+    e.preventDefault(); const t = name.trim();
+    if (t && t !== c.title) store.update(() => { c.title = t; });
+    setEdit(false);
+  }}>
+    <input value={name} onChange={e => setName(e.target.value)} aria-label="Neuer Kapitelname" autoFocus required />
+    <button className="btn">Speichern</button>
+    <button type="button" className="btn ghost" onClick={() => { setName(c.title); setEdit(false); }}>Abbrechen</button>
+  </form>;
+  return <div className="chhead">
+    <h3>{c.title}</h3>
+    <div className="chtools">
+      <button className="ico" aria-label={c.title + ' nach oben'} disabled={i === 0} onClick={() => move(-1)}><I.Up /></button>
+      <button className="ico" aria-label={c.title + ' nach unten'} disabled={i === n - 1} onClick={() => move(1)}><I.Down /></button>
+      <button className="ico" aria-label={c.title + ' umbenennen'} onClick={() => { setName(c.title); setEdit(true); }}><I.Edit /></button>
+      {n > 1 && <button className="ico del" aria-label={c.title + ' löschen'} onClick={remove}><I.Trash /></button>}
+    </div>
+  </div>;
 }

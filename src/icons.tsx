@@ -17,6 +17,10 @@ export const Logo = () => <svg viewBox="0 0 512 512" aria-hidden="true">
     <text x="-50" y="-12" fontFamily="Outfit, Inter, sans-serif" fontWeight="700" fontSize="96" fill="#3a2fd6" textAnchor="middle">A</text>
     <text x="65" y="78" fontFamily="Outfit, Inter, sans-serif" fontWeight="700" fontSize="96" fill="#3a2fd6" textAnchor="middle">ä</text>
   </g></svg>;
+export const Up = () => <svg viewBox="0 0 24 24" {...S}><path d="M6 15l6-6 6 6" /></svg>;
+export const Down = () => <svg viewBox="0 0 24 24" {...S}><path d="M6 9l6 6 6-6" /></svg>;
+export const Edit = () => <svg viewBox="0 0 24 24" {...S}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>;
+export const Trash = () => <svg viewBox="0 0 24 24" {...S}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
 export const Gear = () => <svg viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
 export const Star = () => <svg viewBox="0 0 24 24"><path fill="#ffb627" stroke="#e08a00" strokeWidth="1.2" d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>;
 export const ART: Record<string, JSX.Element> = {
