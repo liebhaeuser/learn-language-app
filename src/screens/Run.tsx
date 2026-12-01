@@ -1,0 +1,300 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { book, items, LANGN, loadSet, MODES, PTS, store, type Item, type Lang, type Mode, type SpeakLang } from '../state';
+import { addPoints, ask, nav, setGuard, toast } from '../ui';
+import { check, rnd, shuffle, tokens, type CheckResult } from '../lib/text';
+import { getLastSaid, noVoice, speak } from '../lib/speech';
+import * as I from '../icons';
+
+type QMode = Exclude<Mode, 'mix'>;
+interface Q { it: Item; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[] }
+interface RunState {
+  bookId: string; lang: Lang; pool: Item[]; all: Item[]; mode: Mode; dir: 'fd' | 'df' | 'mix';
+  total: number; end: number; review: boolean; queue: Item[]; qTotal: number;
+  n: number; ok: number; streak: number; best: number; pts: number; wrong: Item[];
+  q: Q | null; answered: boolean; res: CheckResult | null; over: boolean; prev: Item | null;
+  flipped: boolean; built: number[]; chosen: number | null;
+}
+interface ResultState { n: number; ok: number; pts: number; best: number; wrong: Item[]; full: boolean; review: boolean; done: boolean; lang: Lang }
+
+let R: RunState | null = null;
+let RES: ResultState | null = null;
+let rv = 0;
+const subs = new Set<() => void>();
+const bump = () => { rv++; subs.forEach(f => f()); };
+const useRun = () => useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => rv);
+
+/* ---------- Speichern, damit Neuladen die Einheit nicht beendet ---------- */
+const RKEY = 'vokabel-run';
+function saveRun() {
+  if (!R) return;
+  const q = R.q;
+  try {
+    localStorage.setItem(RKEY, JSON.stringify({
+      bookId: R.bookId, pool: R.pool.map(i => i.id), mode: R.mode, dir: R.dir, total: R.total, end: R.end, review: R.review,
+      queue: R.queue.map(i => i.id), qTotal: R.qTotal, n: R.n, ok: R.ok, streak: R.streak, best: R.best, pts: R.pts,
+      wrong: R.wrong.map(i => i.id), answered: R.answered,
+      q: q ? { id: q.it.id, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool } : null
+    }));
+  } catch { /* privat-Modus o. Ä. */ }
+}
+const clearRun = () => { try { localStorage.removeItem(RKEY); } catch { /* egal */ } };
+export function resumeRun(): boolean {
+  let d: any = null;
+  try { d = JSON.parse(localStorage.getItem(RKEY) || 'null'); } catch { d = null; }
+  if (!d || !d.pool) return false;
+  const b = store.get().books.find(x => x.id === d.bookId);
+  if (!b) { clearRun(); return false; }
+  store.update(s => { s.bookId = b.id; });
+  const byId = new Map(items(b).map(i => [i.id, i]));
+  const get = (ids: string[]) => (ids || []).map(id => byId.get(id)).filter(Boolean) as Item[];
+  const pool = get(d.pool);
+  if (!pool.length) { clearRun(); return false; }
+  R = { bookId: b.id, lang: b.lang, pool, all: items(b).filter(i => !i.optional), mode: d.mode, dir: d.dir, total: d.total, end: d.end, review: !!d.review,
+    queue: get(d.queue), qTotal: d.qTotal || 0, n: d.n || 0, ok: d.ok || 0, streak: d.streak || 0, best: d.best || 0, pts: d.pts || 0, wrong: get(d.wrong),
+    q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null };
+  const it = d.q && !d.answered && byId.get(d.q.id);
+  if (it) { R.q = { ...d.q, it }; R.prev = it; } else next(false);
+  return true;
+}
+
+/* ---------- Start ---------- */
+export function startRun(pool?: Item[], min?: number, mode?: Mode) {
+  const b = book(), set = loadSet(b);
+  const sel = b.chapters.filter(c => set.ch.includes(c.id));
+  if (!pool && !sel.length) { toast('Bitte mindestens ein Kapitel wählen.'); nav('setup'); return; }
+  let p = (pool || sel.flatMap(c => c.items)).filter(i => !i.optional);
+  let m = mode || set.mode;
+  if (m === 'listen' && noVoice(b.lang)) m = 'mix';
+  if (!p.length) { ask('In ' + (sel.length === 1 ? 'diesem Kapitel' : 'den gewählten Kapiteln') + ' sind noch keine Vokabeln.', 'Vokabeln hinzufügen', () => nav('words')); return; }
+  if (m === 'build') {
+    if (!p.some(i => i.kind === 'sentence')) { toast('In diesen Kapiteln gibt es keine Sätze – wähle eine andere Lernart.', 4000); return; }
+    p = p.filter(i => i.kind === 'sentence');
+  }
+  const total = (min || set.min) * 60000;
+  R = { bookId: b.id, lang: b.lang, pool: p, all: items(b).filter(i => !i.optional), mode: m, dir: set.dir, total, end: Date.now() + total, review: false, queue: [], qTotal: 0,
+    n: 0, ok: 0, streak: 0, best: 0, pts: 0, wrong: [], q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null };
+  next(false); nav('run');
+}
+/** Fehler wiederholen: jeder Fehler zweimal, falsch beantwortete kommen erneut dran, ohne Uhr. */
+export function startReview(list: Item[]) {
+  const b = book(), set = loadSet(b);
+  const queue = shuffle(list).concat(shuffle(list));
+  if (queue.length > 2 && queue[list.length - 1] === queue[list.length]) queue.push(queue.splice(list.length, 1)[0]);
+  R = { bookId: b.id, lang: b.lang, pool: list, all: items(b).filter(i => !i.optional), mode: 'mix', dir: set.dir, total: 0, end: 0, review: true, queue, qTotal: queue.length,
+    n: 0, ok: 0, streak: 0, best: 0, pts: 0, wrong: [], q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null };
+  next(false); nav('run');
+}
+
+function pick(pool: Item[], avoid: Item | null): Item {
+  let tot = 0;
+  const w = pool.map(i => { const x = (6 - (i.level || 0)) * (i === avoid && pool.length > 1 ? 0 : 1); tot += x; return x; });
+  let r = Math.random() * tot;
+  for (let k = 0; k < pool.length; k++) { r -= w[k]; if (r <= 0 && w[k] > 0) return pool[k]; }
+  return pool.find(i => i !== avoid) || pool[0];
+}
+
+function next(render = true) {
+  if (!R) return;
+  if (R.over || (R.review && !R.queue.length && R.q)) { finish(true); return; }
+  const it = R.review ? R.queue.shift()! : pick(R.pool, R.prev);
+  R.prev = it;
+  let mode = R.mode as Mode;
+  let dir = R.dir === 'mix' ? (Math.random() < 0.5 ? 'fd' : 'df') : R.dir;
+  const mixm: QMode[] = noVoice(R.lang) ? ['flash', 'mc', 'type'] : ['flash', 'mc', 'type', 'listen'];
+  if (mode === 'mix') mode = it.kind === 'sentence' ? (Math.random() < 0.75 ? 'build' : 'flash') : mixm[rnd(mixm.length)];
+  if (mode === 'listen' && noVoice(R.lang)) mode = it.kind === 'sentence' ? 'build' : 'mc';
+  if (it.kind === 'sentence' && (mode === 'type' || mode === 'mc')) mode = 'build';
+  if (mode === 'listen') dir = 'fd';
+  if (mode === 'build') dir = 'df';
+  const fwd = dir === 'fd', L = R.lang;
+  const q: Q = { it, mode: mode as QMode, ask: fwd ? it.term : it.tr, askL: fwd ? L : 'de', ans: fwd ? it.tr : it.term, ansL: fwd ? 'de' : L };
+  if (q.mode === 'mc' || q.mode === 'listen') {
+    const key = q.ansL === 'de' ? 'tr' : 'term';
+    const others = shuffle([...new Set(R.all.filter(x => x.kind === it.kind && x !== it).map(x => x[key]))].filter(a => a !== q.ans)).slice(0, 3);
+    q.opts = shuffle([q.ans, ...others]);
+  }
+  if (q.mode === 'build') {
+    q.toks = tokens(q.ans, q.ansL);
+    const p = q.toks.map((t, i) => ({ t, i }));
+    if ((it.level || 0) >= 3) {
+      const extra = R.all.filter(x => x.kind === 'sentence' && x !== it).flatMap(x => tokens(x.term, q.ansL)).filter(t => !q.toks!.includes(t));
+      if (extra.length) p.push({ t: extra[rnd(extra.length)], i: -1 });
+    }
+    let s = shuffle(p), k = 0;
+    while (k++ < 6 && s.every((x, j) => x.i === j)) s = shuffle(p);
+    q.pool = s;
+  }
+  Object.assign(R, { q, answered: false, res: null, flipped: false, built: [], chosen: null });
+  saveRun();
+  if (render) bump();
+}
+
+function answer(res: CheckResult) {
+  if (!R || R.answered || !R.q) return;
+  const q = R.q, it = q.it, ok = res !== 'no';
+  R.answered = true; R.res = res; R.n++;
+  if (ok) {
+    R.ok++; R.streak++; R.best = Math.max(R.best, R.streak);
+    store.update(() => { it.level = Math.min(5, (it.level || 0) + 1); });
+    let p = PTS[q.mode]; if (R.streak % 5 === 0) p += 10;
+    R.pts += p; addPoints(p);
+  } else {
+    R.streak = 0;
+    store.update(() => { it.level = Math.max(0, (it.level || 0) - 1); });
+    if (!R.wrong.includes(it)) R.wrong.push(it);
+    if (R.review) { R.queue.push(it); R.qTotal++; }
+  }
+  saveRun(); bump();
+  const spoken = store.get().settings.auto ? speak(it.term, R.lang) : Promise.resolve();
+  if (ok && !R.over) {
+    const min = new Promise(r => setTimeout(r, q.mode === 'build' ? 1200 : 900));
+    Promise.all([spoken, min]).then(() => setTimeout(() => { if (R && R.answered && R.q === q && !R.over) next(); }, 250));
+  }
+}
+
+function finish(full: boolean) {
+  if (!R) return;
+  clearRun();
+  const rv2 = R.review;
+  if (full && R.n > 0 && !rv2) { R.pts += 20; addPoints(20); }
+  RES = { n: R.n, ok: R.ok, pts: R.pts, best: R.best, wrong: R.wrong.slice(), full: full && R.n > 0 && !rv2, review: rv2, done: full, lang: R.lang };
+  R = null; bump();
+  nav('result', false);
+}
+function choose(i: number) { if (!R || !R.q || R.answered) return; R.chosen = i; answer(R.q.opts![i] === R.q.ans ? 'ok' : 'no'); }
+function flip() { if (!R || !R.q) return; R.flipped = true; bump(); if (store.get().settings.auto && R.q.ansL !== 'de') void speak(R.q.ans, R.q.ansL); }
+const confirmQuit = () => ask('Lerneinheit beenden? Du siehst danach dein Ergebnis.', 'Beenden', () => finish(false), 'Weiterlernen');
+
+/* ---------- Bausteine ---------- */
+export function SpeakBtn({ t, l }: { t: string; l: SpeakLang }) {
+  return <button className="ico" aria-label="Vorlesen" onClick={() => speak(t, l, { slow: getLastSaid() === t })}><I.Spk /></button>;
+}
+const fmt = (ms: number) => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const PRAISE = ['Richtig!', 'Super!', 'Stark!', 'Genau!'];
+
+export function Run() {
+  useRun();
+  const [, setNow] = useState(0);
+  const [typed, setTyped] = useState('');
+  const tiRef = useRef<HTMLInputElement>(null);
+  const nxRef = useRef<HTMLButtonElement>(null);
+  const praise = useRef(PRAISE[0]);
+
+  useEffect(() => { if (!R) nav('home', false); }, []);
+  useEffect(() => { setGuard(() => { if (R) { confirmQuit(); return true; } return false; }); return () => setGuard(null); }, []);
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!R) return;
+      if (!R.review && Date.now() >= R.end && !R.over) { R.over = true; bump(); }
+      setNow(Date.now());
+    }, 250);
+    return () => clearInterval(t);
+  }, []);
+  const q = R?.q;
+  // Frage vorlesen, sobald sie erscheint
+  useEffect(() => {
+    if (!R || !q) return;
+    setTyped(''); praise.current = PRAISE[rnd(PRAISE.length)];
+    if (q.mode === 'listen') void speak(q.it.term, R.lang, { queue: true });
+    else if (store.get().settings.auto && q.askL !== 'de') void speak(q.ask, q.askL, { queue: true });
+    if (q.mode === 'type') setTimeout(() => tiRef.current?.focus(), 50);
+  }, [q]);
+  useEffect(() => { if (R?.answered) nxRef.current?.focus(); }, [R?.answered]);
+  useEffect(() => {
+    const kd = (e: KeyboardEvent) => {
+      if (!R || !R.q || (e.target as HTMLElement).tagName === 'INPUT') return;
+      const n = +e.key;
+      if (n >= 1 && n <= 4 && R.q.opts && !R.answered) choose(n - 1);
+      else if (e.key === ' ' && R.q.mode === 'flash' && !R.flipped) { e.preventDefault(); flip(); }
+    };
+    document.addEventListener('keydown', kd);
+    return () => document.removeEventListener('keydown', kd);
+  }, []);
+
+  if (!R || !q) return null;
+  const r = R;
+  const left = Math.max(0, r.end - Date.now());
+  const rest = r.queue.length + (r.answered ? 0 : 1);
+  const barW = r.review ? (rest / Math.max(1, r.qTotal)) * 100 : (left / r.total) * 100;
+  const ok = r.res !== null && r.res !== 'no';
+  const fNo = q.mode === 'flash' && r.res === 'no';
+  const isLast = r.over || (r.review && !r.queue.length);
+
+  return <>
+    <div className="runtop">
+      <button className="btn ghost" onClick={() => finish(false)}>Beenden</button>
+      <div className={'tbar' + (!r.review && left < 60000 ? ' late' : '')}><i style={{ width: barW + '%' }} /></div>
+      <span id="tleft">{r.review ? rest + ' übrig' : r.over ? 'Zeit um' : fmt(left)}</span>
+    </div>
+    <div className="meta"><span>{r.streak >= 3 ? r.streak + ' richtig in Folge' : ''}</span><span>Diese Runde: +<b id="rpts">{r.pts}</b></span></div>
+    <section className="card qcard" id="q">
+      <div className="mode">{MODES[q.mode]}{q.mode === 'build' ? ' · bau den Satz auf ' + LANGN[r.lang] : ''}</div>
+      {q.mode === 'listen'
+        ? <><div className="ask"><button className="ico big" onClick={() => speak(q.it.term, r.lang, { slow: getLastSaid() === q.it.term })}><I.Spk /><span>Nochmal anhören</span></button></div><div className="mode">Was bedeutet das?</div></>
+        : <div className="ask" lang={q.askL}><span>{q.ask}</span>{q.askL !== 'de' && <SpeakBtn t={q.ask} l={q.askL} />}</div>}
+
+      {q.mode === 'flash' && <>
+        {r.flipped && <div className="back"><span lang={q.ansL}>{q.ans}</span>{q.it.ex && <small className="ex" lang={r.lang}>{q.it.ex}</small>}</div>}
+        {!r.answered && <div className="acts">{!r.flipped
+          ? <button className="btn" onClick={flip}>Umdrehen</button>
+          : <><button className="btn" onClick={() => answer('ok')}>Gewusst</button><button className="btn ghost" onClick={() => answer('no')}>Nicht gewusst</button></>}</div>}
+      </>}
+
+      {q.opts && <div className="opts">{q.opts.map((o, i) => {
+        const cls = r.answered ? (o === q.ans ? ' right' : i === r.chosen ? ' wrong' : '') : '';
+        return <button key={i} className={'opt' + cls} lang={q.ansL} disabled={r.answered} onClick={() => choose(i)}>{o}</button>;
+      })}</div>}
+
+      {q.mode === 'type' && <>
+        <form className="tf" onSubmit={e => { e.preventDefault(); if (typed.trim()) answer(check(typed, q.ans)); }}>
+          <input ref={tiRef} id="ti" value={typed} onChange={e => setTyped(e.target.value)} disabled={r.answered} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Übersetzung" lang={q.ansL} aria-label="Antwort" />
+          <button className="btn" disabled={r.answered}>Prüfen</button>
+        </form>
+        {q.ansL === 'fr' && <div className="acc">{[...'éèêàâçôîûùœ'].map(c => <button key={c} type="button" disabled={r.answered} onClick={() => {
+          const el = tiRef.current; if (!el) return;
+          const s = el.selectionStart ?? typed.length, e2 = el.selectionEnd ?? s;
+          setTyped(typed.slice(0, s) + c + typed.slice(e2));
+          setTimeout(() => { el.focus(); el.setSelectionRange(s + 1, s + 1); }, 0);
+        }}>{c}</button>)}</div>}
+      </>}
+
+      {q.mode === 'build' && q.pool && <>
+        <div className="built" id="built">{r.built.map((k, j) =>
+          <button key={j} className="tok" disabled={r.answered} onClick={() => { r.built.splice(j, 1); bump(); }}>{q.pool![k].t}</button>)}</div>
+        <div className="pool" id="pool">{q.pool.map((p, k) =>
+          <button key={k} className={'tok' + (r.built.includes(k) ? ' used' : '')} disabled={r.answered} tabIndex={r.built.includes(k) ? -1 : 0}
+            onClick={() => { if (!r.built.includes(k)) { r.built.push(k); bump(); } }}>{p.t}</button>)}</div>
+        <div className="acts"><button className="btn" id="bc" disabled={r.answered || r.built.length < q.toks!.length}
+          onClick={() => answer(r.built.map(k => q.pool![k].t).join(' ') === q.toks!.join(' ') ? 'ok' : 'no')}>Prüfen</button></div>
+      </>}
+
+      <div id="fb" aria-live="polite">{r.answered && <div className={'fb ' + (ok ? 'ok' : 'no')}>
+        <b>{ok ? (r.res === 'almost' ? 'Fast richtig!' : praise.current) : fNo ? 'Kein Problem – kommt bald nochmal.' : 'Nicht ganz.'}</b>
+        {((!ok && !fNo) || r.res === 'almost') && <span>Richtig ist: <strong lang={q.ansL}>{q.ans}</strong></span>}
+        {ok && r.streak % 5 === 0 && <span className="streak">+10 Serienbonus</span>}
+        <button ref={nxRef} className="btn" id="nx" onClick={() => (isLast ? finish(true) : next())}>{isLast ? 'Ergebnis' : 'Weiter'}</button>
+      </div>}</div>
+    </section>
+  </>;
+}
+
+export function Result() {
+  useRun();
+  useEffect(() => { if (!RES) nav('home', false); }, []);
+  if (!RES) return null;
+  const r = RES, pct = r.n ? Math.round(r.ok / r.n * 100) : 0;
+  return <section className="card">
+    <h2>{r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.full ? 'Zeit um – gut gemacht!' : 'Einheit beendet'}</h2>
+    <div className="stats"><div><b>{r.n}</b><span>Fragen</span></div><div><b>{pct}%</b><span>richtig</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
+    {r.full && <p className="bonus">inklusive 20 Bonuspunkte für die ganze Timebox</p>}
+    {r.best >= 5 && <p>Beste Serie: {r.best} richtig hintereinander</p>}
+    {r.wrong.length ? <>
+      <h3>Nochmal üben</h3>
+      <ul className="wl">{r.wrong.map(i => <li key={i.id}><span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span><span className="t" lang={r.lang}>{i.term}</span><span className="tr">{i.tr}</span><SpeakBtn t={i.term} l={r.lang} /><span /></li>)}</ul>
+      <div className="acts"><button className="btn" onClick={() => startReview(r.wrong)}>Fehler wiederholen</button><button className="btn ghost" onClick={() => nav('home')}>Zur Übersicht</button></div>
+    </> : <>
+      <p>Keine Fehler – stark!</p>
+      <div className="acts"><button className="btn" onClick={() => startRun()}>Noch eine Runde</button><button className="btn ghost" onClick={() => nav('home')}>Zur Übersicht</button></div>
+    </>}
+  </section>;
+}

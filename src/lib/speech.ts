@@ -1,0 +1,147 @@
+/* Sprachausgabe: Piper (neuronale Stimmen, lokal im Browser) mit automatischer Stimmwahl,
+   Aufnahmen werden je Text gespeichert. Reserve: die Sprachausgabe des Geräts (Web Speech API). */
+import { audioGet, audioPut } from './db';
+import { store, type SpeakLang } from '../state';
+
+/* ---------- Web Speech (Reserve) ---------- */
+const WS_LANG: Record<SpeakLang, string> = { fr: 'fr-FR', en: 'en-GB', de: 'de-DE' };
+let wsVoices: SpeechSynthesisVoice[] = [];
+const listeners = new Set<() => void>();
+export const onSpeechChange = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
+const changed = () => listeners.forEach(f => f());
+const nl = (s: string) => (s || '').toLowerCase().replace('_', '-');
+const ODD = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|fred|junior|kathy|ralph)\b/i;
+function loadWs() { try { wsVoices = window.speechSynthesis ? speechSynthesis.getVoices() || [] : []; } catch { wsVoices = []; } changed(); }
+export function wsVoice(l: SpeakLang): SpeechSynthesisVoice | null {
+  const c = nl(WS_LANG[l]);
+  const sc = (v: SpeechSynthesisVoice) => (nl(v.lang) === c ? 4 : 0) + (/premium|enhanced|natural|neural|online/i.test(v.name) ? 3 : 0) + (/google|microsoft/i.test(v.name) ? 2 : 0) + (v.localService ? 1 : 0) - (ODD.test(v.name) ? 10 : 0);
+  return wsVoices.filter(v => nl(v.lang).startsWith(l)).sort((a, b) => sc(b) - sc(a))[0] || null;
+}
+export const wsKnown = () => wsVoices.length > 0;
+
+/* ---------- Piper ---------- */
+type PiperMod = typeof import('@mintplex-labs/piper-tts-web');
+let modP: Promise<PiperMod> | null = null;
+const piper = () => (modP ??= import('@mintplex-labs/piper-tts-web'));
+const ready = new Set<string>();           // heruntergeladene Stimmen
+export const piperReady = (l: SpeakLang) => { const id = store.get().settings.voices[l]; return !!id && ready.has(id); };
+
+/* Bevorzugte Stimmen je Sprache (natürlich klingend, mittlere Größe); danach entscheidet die Bewertung. */
+const PREF: Record<SpeakLang, string[]> = {
+  fr: ['fr_FR-siwis-medium', 'fr_FR-tom-medium', 'fr_FR-upmc-medium', 'fr_FR-gilles-low'],
+  en: ['en_GB-alba-medium', 'en_GB-jenny_dioco-medium', 'en_GB-cori-medium', 'en_GB-northern_english_male-medium', 'en_US-hfc_female-medium', 'en_US-amy-medium'],
+  de: ['de_DE-thorsten-medium', 'de_DE-kerstin-low', 'de_DE-eva_k-x_low']
+};
+const REGION: Record<SpeakLang, string> = { fr: 'FR', en: 'GB', de: 'DE' };
+const QUAL: Record<string, number> = { medium: 3, high: 2, low: 1, x_low: 0 };
+interface PVoice { key: string; quality?: string; num_speakers?: number; language?: { family?: string; region?: string }; files?: Record<string, { size_bytes?: number }> }
+
+async function voiceList(): Promise<PVoice[]> {
+  const m = await piper();
+  const v: unknown = await m.voices();
+  return (Array.isArray(v) ? v : Object.values(v || {})) as PVoice[];
+}
+/** Wählt automatisch die passendste Piper-Stimme für eine Sprache. */
+export async function autoVoice(l: SpeakLang): Promise<{ id: string; mb: number } | null> {
+  let list: PVoice[] = [];
+  try { list = await voiceList(); } catch { /* offline: Liste nicht verfügbar */ }
+  const fam = (v: PVoice) => v.language?.family || v.key.slice(0, 2);
+  const reg = (v: PVoice) => v.language?.region || (v.key.split('-')[0].split('_')[1] || '');
+  const cand = list.filter(v => fam(v) === l);
+  const score = (v: PVoice) => { const i = PREF[l].indexOf(v.key); return (i >= 0 ? 100 - i * 8 : 0) + (reg(v) === REGION[l] ? 20 : 0) + (QUAL[v.quality || ''] ?? 0) * 4 + (v.num_speakers === 1 ? 2 : 0); };
+  cand.sort((a, b) => score(b) - score(a));
+  const best = cand[0];
+  if (!best) return PREF[l][0] ? { id: PREF[l][0], mb: 60 } : null;
+  const bytes = Object.entries(best.files || {}).filter(([k]) => k.endsWith('.onnx')).reduce((s, [, f]) => s + (f.size_bytes || 0), 0);
+  return { id: best.key, mb: bytes ? Math.round(bytes / 1e6) : 60 };
+}
+export async function refreshReady() {
+  try { const m = await piper(); const s: unknown = await m.stored(); ready.clear(); (Array.isArray(s) ? s : []).forEach((id: string) => ready.add(id)); } catch { /* egal */ }
+  changed();
+}
+/** Stimme automatisch wählen (falls noch keine gewählt) und herunterladen. */
+export async function installVoice(l: SpeakLang, onProgress: (f: number) => void): Promise<string> {
+  let id = store.get().settings.voices[l];
+  if (!id) { const a = await autoVoice(l); if (!a) throw new Error('Keine Stimme für diese Sprache gefunden.'); id = a.id; store.update(d => { d.settings.voices[l] = a.id; }); }
+  const m = await piper();
+  await m.download(id, (p: { loaded: number; total: number }) => onProgress(p.total ? p.loaded / p.total : 0));
+  ready.add(id); changed();
+  return id;
+}
+async function piperWav(text: string, l: SpeakLang): Promise<Blob | null> {
+  const id = store.get().settings.voices[l];
+  if (!store.get().settings.piper || !id || !ready.has(id)) return null;
+  const key = id + '|' + text;
+  const cached = await audioGet(key);
+  if (cached) return cached;
+  const m = await piper();
+  const wav = await m.predict({ text, voiceId: id });
+  void audioPut(key, wav);
+  return wav;
+}
+/** Aufnahmen im Hintergrund vorab erzeugen, damit das Abspielen beim Lernen sofort geht. */
+export async function warmAudio(texts: string[], l: SpeakLang) {
+  if (!piperReady(l)) return;
+  for (const t of texts) { try { await piperWav(t, l); } catch { return; } }
+}
+
+/* ---------- Abspielen ---------- */
+export const hasVoice = (l: SpeakLang) => piperReady(l) || !!wsVoice(l);
+/** true, wenn sicher keine Stimme verfügbar ist (dann z. B. „Hören“ ausblenden). */
+export const noVoice = (l: SpeakLang) => !piperReady(l) && (!('speechSynthesis' in window) || (wsKnown() && !wsVoice(l)));
+
+let current: { stop: () => void } | null = null;
+let chain: Promise<void> = Promise.resolve();
+let lastSaid = '';
+export const getLastSaid = () => lastSaid;
+const warned = new Set<string>();
+
+function play(text: string, l: SpeakLang, slow: boolean): Promise<void> {
+  return new Promise<void>(res => {
+    let done = false;
+    const fin = () => { if (!done) { done = true; res(); } };
+    (async () => {
+      const set = store.get().settings;
+      const rate = slow ? (set.slow ? 0.55 : 0.68) : (set.slow ? 0.8 : 1);
+      let blob: Blob | null = null;
+      try { blob = await piperWav(text, l); } catch { blob = null; }
+      if (blob) {
+        const a = new Audio(URL.createObjectURL(blob));
+        a.playbackRate = rate;
+        (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+        a.onended = a.onerror = () => { URL.revokeObjectURL(a.src); fin(); };
+        current = { stop: () => { a.pause(); URL.revokeObjectURL(a.src); fin(); } };
+        a.play().catch(fin);
+        return;
+      }
+      const s = window.speechSynthesis;
+      if (!s) return fin();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = WS_LANG[l]; u.rate = rate * 0.95;
+      if (!wsVoices.length) loadWs();
+      const v = wsVoice(l);
+      if (v) u.voice = v;
+      else if (wsVoices.length && !warned.has(l)) { warned.add(l); listeners.forEach(f => f()); }
+      u.onend = fin; u.onerror = fin;
+      setTimeout(fin, 1500 + text.length * 110 * (slow ? 1.6 : 1));
+      current = { stop: () => { s.cancel(); fin(); } };
+      s.speak(u);
+    })().catch(fin);
+  });
+}
+/** Spricht einen Text. queue: hinten anstellen statt Laufendes abzubrechen. Promise endet, wenn fertig gesprochen. */
+export function speak(text: string, l: SpeakLang, o: { slow?: boolean; queue?: boolean } = {}): Promise<void> {
+  if (!text) return Promise.resolve();
+  lastSaid = text;
+  if (!o.queue) {
+    current?.stop(); current = null;
+    try { window.speechSynthesis?.cancel(); } catch { /* egal */ }
+    chain = play(text, l, !!o.slow);
+  } else chain = chain.then(() => play(text, l, !!o.slow));
+  return chain;
+}
+export function initSpeech() {
+  loadWs();
+  try { window.speechSynthesis?.addEventListener('voiceschanged', loadWs); } catch { /* egal */ }
+  void refreshReady();
+}

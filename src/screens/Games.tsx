@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react';
+import { book, GAMES, items, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
+import { nav, setGuard } from '../ui';
+import { speak } from '../lib/speech';
+import { SpeakBtn } from './Run';
+import * as I from '../icons';
+import type { GameApi, GameCtx, Summary, T3 } from '../games/kit';
+
+type GameId = GameMeta['id'];
+let current: GameId = 'balloons';
+export function playGame(id: GameId) { current = id; nav('game'); }
+
+const RUNNERS: Record<GameId, () => Promise<(T: T3, el: HTMLElement, ctx: GameCtx) => GameApi>> = {
+  balloons: () => import('../games/balloons').then(m => m.runBalloons),
+  memory: () => import('../games/memory').then(m => m.runMemory),
+  scramble: () => import('../games/scramble').then(m => m.runScramble),
+  maze: () => import('../games/maze').then(m => m.runMaze)
+};
+const MIN_WORDS: Record<GameId, number> = { balloons: 4, memory: 4, scramble: 3, maze: 3 };
+
+export function Games() {
+  const d = useData();
+  return <>
+    <h2>Spiele</h2>
+    <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen.</p>
+    <div className="games">{GAMES.map(g => {
+      const u = unlocked(g);
+      return <div key={g.id} className={'game' + (u ? '' : ' locked')}>
+        <div className="gart">{I.ART[g.id]}</div>
+        <div><h3>{g.n}</h3><p>{g.d}</p>
+          {u ? <button className="btn" onClick={() => playGame(g.id)}>Spielen</button>
+            : <><div className="bar"><i style={{ width: Math.min(100, d.points / g.need * 100) + '%' }} /></div><small>ab {g.need} Punkten · noch {g.need - d.points}</small></>}
+          {d.games[g.id] && <small style={{ display: 'block', marginTop: 6, color: 'var(--mut)' }}>Bestes Ergebnis: {d.games[g.id].best} Punkte</small>}
+        </div>
+      </div>;
+    })}</div>
+  </>;
+}
+
+export function GameScreen() {
+  useData();
+  const stage = useRef<HTMLDivElement>(null);
+  const hud = useRef<HTMLDivElement>(null);
+  const api = useRef<GameApi | null>(null);
+  const [sum, setSum] = useState<Summary | null>(null);
+  const [err, setErr] = useState('');
+  const [run, setRun] = useState(0);
+  const sumRef = useRef<Summary | null>(null);
+  const b = book(), meta = GAMES.find(g => g.id === current)!;
+  const words = items(b).filter(i => i.kind === 'word' && !i.optional);
+
+  useEffect(() => {
+    if (!unlocked(meta)) { nav('games', false); return; }
+    if (words.length < MIN_WORDS[current]) { setErr('Für dieses Spiel braucht das Buch mindestens ' + MIN_WORDS[current] + ' Wörter.'); return; }
+    let alive = true;
+    setSum(null); sumRef.current = null; setErr('');
+    (async () => {
+      const [T, runner] = await Promise.all([import('three'), RUNNERS[current]()]);
+      if (!alive || !stage.current || !hud.current) return;
+      api.current = runner(T, stage.current, {
+        words, lang: b.lang, hud: hud.current,
+        say: t => { void speak(t, b.lang as SpeakLang); },
+        finish: s => {
+          sumRef.current = s; setSum(s);
+          store.update(dd => { const g = dd.games[current] || { best: 0, plays: 0 }; g.plays++; g.best = Math.max(g.best, s.points); dd.games[current] = g; });
+        }
+      });
+    })().catch(() => { if (alive) setErr('Das Spiel konnte nicht geladen werden. Bitte Internetverbindung prüfen.'); });
+    setGuard(() => { if (api.current && !sumRef.current) { api.current.end(); return true; } return false; });
+    return () => { alive = false; api.current?.dispose(); api.current = null; setGuard(null); };
+  }, [run]);
+
+  return <>
+    <div className="runtop"><button className="btn ghost" onClick={() => { if (api.current && !sumRef.current) api.current.end(); else nav('games'); }}>Beenden</button><h2 style={{ margin: 0 }}>{meta.n}</h2></div>
+    <div className="gstage" ref={stage} key={run}>
+      <div className="hud" ref={hud} />
+      {err && <div className="msg">{err}</div>}
+      {sum && <div className="over"><div className="card gsum">
+        <h2>{sum.title}</h2>
+        <div className="stats">{sum.stats.map(([l, v]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>
+        {sum.text && <p>{sum.text}</p>}
+        {sum.list && sum.list.length > 0 && <>
+          <h3>{current === 'balloons' ? 'Verwechselt' : 'Wörter in diesem Spiel'}</h3>
+          <ul className="wl">{sum.list.map((x, i) => <li key={i}><span className="t" lang={b.lang}>{x.a}</span><span className="tr">{x.b}</span>{x.say && <SpeakBtn t={x.say} l={b.lang} />}</li>)}</ul>
+        </>}
+        <div className="acts" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => setRun(r => r + 1)}>Nochmal</button><button className="btn ghost" onClick={() => nav('games')}>Zu den Spielen</button></div>
+      </div></div>}
+    </div>
+    <p className="ghint">{({
+      balloons: 'Ein deutsches Wort steht oben – tippe den Ballon mit der passenden Vokabel. Ab 70 % richtigen Treffern gibt es 5 Punkte pro Treffer.',
+      memory: 'Decke zwei Karten auf: Findest du Wort und Übersetzung, bleiben sie offen. Weniger Fehlversuche bringen mehr Punkte.',
+      scramble: 'Tippe die Buchstabenwürfel in der richtigen Reihenfolge an. Ein Tipp auf einen gesetzten Würfel legt ihn zurück.',
+      maze: 'Kippe das Handy, um die Kugel zum Feld mit der richtigen Übersetzung zu rollen. Am Computer: Pfeiltasten oder ziehen.'
+    } as Record<GameId, string>)[current]}</p>
+  </>;
+}

@@ -1,0 +1,72 @@
+import { useSyncExternalStore } from 'react';
+import { kvGet, kvSet } from './lib/db';
+import { seedBooks } from './lib/seed';
+
+export type Lang = 'fr' | 'en';
+export type SpeakLang = 'fr' | 'en' | 'de';
+export type Mode = 'mix' | 'flash' | 'mc' | 'type' | 'listen' | 'build';
+export type Dir = 'fd' | 'df' | 'mix';
+export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; optional?: boolean }
+export interface Chapter { id: string; title: string; items: Item[] }
+export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[] }
+export interface LearnSet { ch: string[]; min: number; mode: Mode; dir: Dir }
+export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>> }
+export interface Data {
+  v: 1; points: number; demo: boolean; bookId: string; books: Book[];
+  settings: Settings; sets: Record<string, LearnSet>; games: Record<string, { best: number; plays: number }>;
+}
+
+export const LANGN: Record<SpeakLang, string> = { fr: 'Französisch', en: 'Englisch', de: 'Deutsch' };
+export const MODES: Record<Mode, string> = { mix: 'Mix', flash: 'Karteikarten', mc: 'Multiple Choice', type: 'Eintippen', listen: 'Hören', build: 'Satzbau' };
+export const MODEDESC: Record<Mode, string> = { mix: 'alles gemischt', flash: 'umdrehen, selbst bewerten', mc: 'aus 4 Antworten wählen', type: 'Übersetzung schreiben', listen: 'anhören, Bedeutung wählen', build: 'Satz aus Bausteinen' };
+export const PTS: Record<Exclude<Mode, 'mix'>, number> = { flash: 2, mc: 10, listen: 10, type: 15, build: 15 };
+
+export interface GameMeta { id: 'balloons' | 'memory' | 'scramble' | 'maze'; n: string; need: number; d: string }
+export const GAMES: GameMeta[] = [
+  { id: 'balloons', n: 'Luftballons', need: 100, d: 'Ballons steigen auf – tippe den mit der richtigen Vokabel an.' },
+  { id: 'memory', n: 'Memory', need: 300, d: 'Wort und Übersetzung als 3D-Kartenpaare finden.' },
+  { id: 'scramble', n: 'Buchstabensalat', need: 600, d: 'Buchstabenwürfel in die richtige Reihenfolge bringen.' },
+  { id: 'maze', n: 'Kugel-Labyrinth', need: 1000, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
+];
+
+function fresh(): Data {
+  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {} }, sets: {}, games: {} };
+}
+
+let data: Data = fresh();
+let ver = 0;
+const subs = new Set<() => void>();
+let saveT: ReturnType<typeof setTimeout> | undefined;
+
+export async function initStore() {
+  const d = await kvGet<Data>('data');
+  if (d && d.v === 1 && Array.isArray(d.books)) data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings } };
+}
+const flush = () => { if (saveT !== undefined) { clearTimeout(saveT); saveT = undefined; void kvSet('data', data); } };
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+}
+export const store = {
+  get: () => data,
+  update(fn: (d: Data) => void) {
+    fn(data); ver++; subs.forEach(f => f());
+    clearTimeout(saveT); saveT = setTimeout(() => { saveT = undefined; void kvSet('data', data); }, 250);
+  },
+  reset() { data = fresh(); this.update(() => {}); }
+};
+export function useData(): Data {
+  useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => ver);
+  return data;
+}
+export const book = () => data.books.find(b => b.id === data.bookId) || data.books[0];
+export const items = (b: Book) => b.chapters.flatMap(c => c.items);
+export const prog = (list: Item[]) => list.length ? Math.round(list.reduce((s, i) => s + (i.level || 0), 0) / (5 * list.length) * 100) : 0;
+export const unlocked = (g: GameMeta) => data.demo || data.points >= g.need;
+
+export function loadSet(b: Book): LearnSet {
+  const s = data.sets[b.id], ids = new Set(b.chapters.map(c => c.id));
+  if (s) return { ...s, ch: s.ch.filter(id => ids.has(id)) };
+  return { ch: b.chapters.filter(c => c.items.length).map(c => c.id), min: 5, mode: 'mix', dir: 'fd' };
+}
+export function storeSet(bookId: string, s: LearnSet) { store.update(d => { d.sets[bookId] = s; }); }

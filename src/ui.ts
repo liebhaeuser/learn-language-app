@@ -1,0 +1,66 @@
+import { useSyncExternalStore } from 'react';
+import { GAMES, store } from './state';
+
+/* ---------- kleine Ereignis-Hilfe ---------- */
+type Fn = () => void;
+function signal<T>(init: T) {
+  let v = init; const subs = new Set<Fn>();
+  return {
+    get: () => v,
+    set(n: T) { v = n; subs.forEach(f => f()); },
+    use(): T { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => v); }
+  };
+}
+
+/* ---------- Hinweis (Toast) und Rückfrage ---------- */
+export interface Toast { id: number; text: string; act?: { label: string; fn: Fn } }
+export const toastSig = signal<Toast | null>(null);
+let toastT: ReturnType<typeof setTimeout> | undefined;
+export function toast(text: string, ms = 2600, act?: Toast['act']) {
+  toastSig.set({ id: Date.now(), text, act });
+  clearTimeout(toastT); toastT = setTimeout(() => toastSig.set(null), ms);
+}
+export interface Ask { text: string; yes: string; no: string; fn: Fn }
+export const askSig = signal<Ask | null>(null);
+export const ask = (text: string, yes: string, fn: Fn, no = 'Abbrechen') => askSig.set({ text, yes, no, fn });
+
+/* ---------- Punkte ---------- */
+export const plusSig = signal<{ id: number; n: number } | null>(null);
+export function addPoints(n: number) {
+  if (!n) return;
+  const before = store.get().points;
+  store.update(d => { d.points += n; });
+  plusSig.set({ id: Date.now() + Math.random(), n });
+  const g = GAMES.find(g => before < g.need && store.get().points >= g.need && !store.get().demo);
+  if (g) toast('Neues Spiel freigeschaltet: ' + g.n + '!', 3500);
+}
+
+/* ---------- Navigation mit Browser-Verlauf ---------- */
+export type View = 'home' | 'setup' | 'games' | 'words' | 'run' | 'result' | 'scan' | 'settings' | 'game';
+export const NAV: View[] = ['home', 'setup', 'games', 'words', 'settings'];
+export const viewSig = signal<View>('home');
+/** Ein Bildschirm kann das Verlassen abfangen (z. B. laufende Lerneinheit). true = abgefangen. */
+let guard: (() => boolean) | null = null;
+export const setGuard = (g: (() => boolean) | null) => { guard = g; };
+
+export function nav(v: View, push = true) {
+  viewSig.set(v);
+  const h = '#' + v;
+  if (location.hash !== h) { try { push ? history.pushState(null, '', h) : history.replaceState(null, '', h); } catch { /* egal */ } }
+  window.scrollTo(0, 0);
+}
+/** Navigation über Logo/Tab: fragt vorher den Wächter. */
+export function go(v: View) { if (guard && guard()) return; nav(v); }
+
+export function initNav(defaultView: View, force = false) {
+  window.addEventListener('popstate', () => {
+    const hv = location.hash.slice(1) as View;
+    const cur = viewSig.get();
+    if (guard && guard()) { try { history.pushState(null, '', '#' + cur); } catch { /* egal */ } return; }
+    askSig.set(null);
+    const fallback: View = cur === 'game' ? 'games' : cur === 'scan' ? 'words' : 'home';
+    nav(NAV.includes(hv) ? hv : fallback, false);
+  });
+  const hv = location.hash.slice(1) as View;
+  nav(!force && NAV.includes(hv) ? hv : defaultView, false);
+}

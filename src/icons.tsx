@@ -1,0 +1,16 @@
+import type { JSX } from 'react';
+const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+export const Spk = () => <svg viewBox="0 0 24 24" {...S} strokeWidth={2.2}><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>;
+export const X = () => <svg viewBox="0 0 24 24" {...S} strokeWidth={2.4}><path d="M6 6l12 12M18 6L6 18" /></svg>;
+export const Home = () => <svg viewBox="0 0 24 24" {...S}><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></svg>;
+export const Learn = () => <svg viewBox="0 0 24 24" {...S}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></svg>;
+export const Trophy = () => <svg viewBox="0 0 24 24" {...S}><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6" /></svg>;
+export const List = () => <svg viewBox="0 0 24 24" {...S}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>;
+export const Gear = () => <svg viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
+export const Star = () => <svg viewBox="0 0 24 24"><path fill="#ffb627" stroke="#e08a00" strokeWidth="1.2" d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>;
+export const ART: Record<string, JSX.Element> = {
+  balloons: <svg viewBox="0 0 70 70"><path d="M24 44q2 10-3 20" stroke="#667099" fill="none" /><ellipse cx="24" cy="26" rx="13" ry="16" fill="#ff5a4e" /><ellipse cx="19" cy="20" rx="4" ry="6" fill="#fff" opacity=".45" /><path d="M47 40q-1 12 4 22" stroke="#667099" fill="none" /><ellipse cx="47" cy="23" rx="12" ry="15" fill="#2f45f0" /><ellipse cx="43" cy="17" rx="3.5" ry="5.5" fill="#fff" opacity=".45" /></svg>,
+  memory: <svg viewBox="0 0 70 70"><rect x="8" y="12" width="24" height="32" rx="5" fill="#2f45f0" transform="rotate(-8 20 28)" /><rect x="36" y="20" width="24" height="32" rx="5" fill="#fff" stroke="#2f45f0" strokeWidth="3" transform="rotate(7 48 36)" /><circle cx="48" cy="36" r="5" fill="#ff5a4e" /></svg>,
+  scramble: <svg viewBox="0 0 70 70"><rect x="6" y="30" width="20" height="20" rx="4" fill="#ffb627" /><rect x="25" y="16" width="20" height="20" rx="4" fill="#2ec4b6" transform="rotate(10 35 26)" /><rect x="44" y="32" width="20" height="20" rx="4" fill="#ff5a4e" transform="rotate(-8 54 42)" /></svg>,
+  maze: <svg viewBox="0 0 70 70" fill="none" stroke="#2f45f0" strokeWidth="4" strokeLinecap="round"><rect x="8" y="8" width="54" height="54" rx="6" /><path d="M8 24h30M24 40h30M38 24v16M24 40v22" /><circle cx="16" cy="52" r="5" fill="#ff5a4e" stroke="none" /></svg>
+};

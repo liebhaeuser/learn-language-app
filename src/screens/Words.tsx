@@ -1,0 +1,91 @@
+import { useRef, useState } from 'react';
+import { book, LANGN, store, useData } from '../state';
+import { ask, nav, toast } from '../ui';
+import { isSent, norm, uid } from '../lib/text';
+import { warmAudio } from '../lib/speech';
+import { parseText } from '../lib/scanParse';
+import { SpeakBtn } from './Run';
+import { scanFromFile, scanFromRows } from './Scan';
+import * as I from '../icons';
+
+export function Words() {
+  useData();
+  const b = book();
+  const [target, setTarget] = useState(b.chapters[0]?.id || '');
+  const [paste, setPaste] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [armed, setArmed] = useState(false);
+  const chap = b.chapters.find(c => c.id === target) ? target : b.chapters[0]?.id;
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
+
+  const onFile = (f?: File | null) => { if (f) scanFromFile(f, chap); };
+  const del = (cid: string, id: string) => {
+    const c = b.chapters.find(x => x.id === cid)!; const idx = c.items.findIndex(i => i.id === id); const it = c.items[idx];
+    store.update(() => { c.items.splice(idx, 1); });
+    toast('Gelöscht: ' + it.term, 5000, { label: 'Rückgängig', fn: () => store.update(() => { c.items.splice(Math.min(idx, c.items.length), 0, it); }) });
+  };
+  const add = (cid: string, term: string, tr: string) => {
+    const c = b.chapters.find(x => x.id === cid); if (!c) return false;
+    if (b.chapters.some(x => x.items.some(i => norm(i.term) === norm(term)))) { toast('„' + term + '“ ist schon im Buch.'); return false; }
+    store.update(() => { c.items.push({ id: uid(), kind: isSent(term) ? 'sentence' : 'word', term, tr, level: 0 }); });
+    void warmAudio([term], b.lang);
+    toast('Hinzugefügt: ' + term);
+    return true;
+  };
+
+  return <>
+    <h2>Vokabeln · {b.title}</h2>
+    <section className="card scan">
+      <h3>Seite scannen</h3>
+      <p>Fotografiere eine Vokabelseite. Die App erkennt Wort, Beispielsatz und Übersetzung – du prüfst alles, bevor es gespeichert wird.</p>
+      <div className="add scanbar">
+        <select id="scanch" aria-label="Ziel-Kapitel" value={chap} onChange={e => setTarget(e.target.value)}>
+          {b.chapters.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
+        <label className="btn" htmlFor="scanf">Foto aufnehmen</label>
+        <input type="file" id="scanf" accept="image/*" capture="environment" className="sr" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <label className="btn ghost" htmlFor="scanf2">Bild wählen</label>
+        <input type="file" id="scanf2" accept="image/*" className="sr" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <button className="btn ghost" onClick={() => { setPaste(true); setTimeout(() => pasteRef.current?.focus(), 30); }}>Text einfügen</button>
+      </div>
+      {paste && <form id="pasteform" onSubmit={e => {
+        e.preventDefault();
+        const rows = parseText(pasteText);
+        if (!rows.length) { toast('Keine Vokabeln erkannt. Eine pro Zeile, z. B. „la rue - die Straße“.', 4000); return; }
+        setPasteText(''); setPaste(false); scanFromRows(rows, chap);
+      }}><textarea ref={pasteRef} rows={6} value={pasteText} onChange={e => setPasteText(e.target.value)} aria-label="Vokabeln als Text"
+        placeholder={'Eine Vokabel pro Zeile, z. B.\nla rue - die Straße\nle vélo = das Fahrrad'} /><button className="btn">Zeilen erkennen</button></form>}
+    </section>
+
+    {b.chapters.map(c => <section key={c.id} className="card"><h3>{c.title}</h3>
+      <ul className="wl">{c.items.map(i => <li key={i.id}>
+        <span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span>
+        <span className="t" lang={b.lang}>{i.term}</span>
+        <span className="tr">{i.tr}{i.ex && <small className="ex" lang={b.lang}>{i.ex}</small>}</span>
+        <SpeakBtn t={i.term} l={b.lang} />
+        <button className="ico del" aria-label={i.term + ' löschen'} onClick={() => del(c.id, i.id)}><I.X /></button>
+      </li>)}</ul>
+      <AddForm lang={b.lang} onAdd={(t, tr) => add(c.id, t, tr)} />
+    </section>)}
+
+    <section className="card"><h3>Neues Kapitel</h3>
+      <form className="add" id="addchap" style={{ marginTop: 10 }} onSubmit={e => {
+        e.preventDefault(); const f = e.currentTarget; const t = (f.elements.namedItem('t') as HTMLInputElement).value.trim();
+        if (t) { store.update(() => { b.chapters.push({ id: uid(), title: t, items: [] }); }); f.reset(); }
+      }}><input name="t" placeholder="z. B. Unité 3" required aria-label="Kapitelname" /><button className="btn">Anlegen</button></form>
+    </section>
+    <button className="btn ghost" id="rs" onClick={() => {
+      if (!armed) { setArmed(true); return; }
+      ask('Wirklich alles zurücksetzen? Alle Vokabeln, Punkte und Einstellungen gehen verloren.', 'Zurücksetzen', () => { store.reset(); nav('home'); toast('Zurückgesetzt'); });
+      setArmed(false);
+    }}>{armed ? 'Wirklich zurücksetzen?' : 'Alles zurücksetzen'}</button>
+  </>;
+}
+
+function AddForm({ lang, onAdd }: { lang: 'fr' | 'en'; onAdd: (t: string, tr: string) => boolean }) {
+  const [t, setT] = useState(''); const [tr, setTr] = useState('');
+  return <form className="add" onSubmit={e => { e.preventDefault(); if (t.trim() && tr.trim() && onAdd(t.trim(), tr.trim())) { setT(''); setTr(''); } }}>
+    <input name="term" value={t} onChange={e => setT(e.target.value)} placeholder={LANGN[lang]} required aria-label={LANGN[lang]} lang={lang} />
+    <input name="tr" value={tr} onChange={e => setTr(e.target.value)} placeholder="Deutsch" required aria-label="Deutsch" />
+    <button className="btn">Hinzufügen</button>
+  </form>;
+}
