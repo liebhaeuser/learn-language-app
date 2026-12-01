@@ -67,7 +67,7 @@ export function Settings() {
     <section className="card">
       <h3>Spiele</h3>
       <p className="note" style={{ marginTop: 6 }}>Spiele werden mit Punkten freigeschaltet: Luftballons ab 100, Memory ab 300, Buchstabensalat ab 600, Kugel-Labyrinth ab 1000.</p>
-      {!d.demo && <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = true; })}>Nur zum Testen: alle Spiele freischalten</button>}
+      <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = !dd.demo; })}>{d.demo ? 'Spiele-Sperre wieder einschalten' : 'Alle Spiele freischalten'}</button>
     </section>
     <p className="note">Alle Daten bleiben auf diesem Gerät. Installiere die App über das Browser-Menü („App installieren“ bzw. „Zum Home-Bildschirm“), damit sie offline funktioniert und Daten nicht vom Browser gelöscht werden.</p>
   </>;

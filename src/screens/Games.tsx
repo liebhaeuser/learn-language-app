@@ -34,6 +34,11 @@ export function Games() {
         </div>
       </div>;
     })}</div>
+    <div className="acts" style={{ justifyContent: 'center', marginTop: 16 }}>
+      {d.demo
+        ? <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = false; })}>Sperre wieder einschalten</button>
+        : GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = true; })}>Alle Spiele freischalten</button>}
+    </div>
   </>;
 }
 
