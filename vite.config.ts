@@ -46,7 +46,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Sprachdaten der Texterkennung und onnxruntime/Tesseract-Kerne vom CDN
-            urlPattern: /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|tessdata\.projectnaptha\.com)\//,
+            urlPattern: /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com|tessdata\.projectnaptha\.com)\//,
             handler: 'CacheFirst',
             options: { cacheName: 'cdn', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 180 } }
           },

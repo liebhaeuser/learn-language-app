@@ -26,6 +26,27 @@ const piper = () => (modP ??= import('@mintplex-labs/piper-tts-web'));
 const ready = new Set<string>();           // heruntergeladene Stimmen
 export const piperReady = (l: SpeakLang) => { const id = store.get().settings.voices[l]; return !!id && ready.has(id); };
 
+/* Die Bibliothek hält genau eine Sitzung (ein geladenes Modell). Sie wechselt das Modell beim
+   Stimmwechsel nicht selbst und bleibt nach einem Fehler hängen – darum verwalten wir das hier:
+   Sitzung je Stimme neu anlegen und alle Aufrufe nacheinander ausführen. */
+type Session = Awaited<ReturnType<PiperMod['TtsSession']['create']>>;
+let sess: { id: string; p: Promise<Session> } | null = null;
+let pchain: Promise<unknown> = Promise.resolve();
+const serial = <T,>(f: () => Promise<T>): Promise<T> => { const r = pchain.then(f, f); pchain = r.catch(() => undefined); return r; };
+async function session(id: string, onProgress?: (f: number) => void): Promise<Session> {
+  if (sess?.id === id) return sess.p;
+  const m = await piper();
+  m.TtsSession._instance = null;
+  const p = m.TtsSession.create({
+    voiceId: id,
+    progress: pr => onProgress?.(pr.total ? pr.loaded / pr.total : 0),
+    logger: t => console.debug('[piper]', t)
+  });
+  sess = { id, p };
+  p.catch(() => { if (sess?.p === p) { sess = null; m.TtsSession._instance = null; } });
+  return p;
+}
+
 /* Bevorzugte Stimmen je Sprache (natürlich klingend, mittlere Größe); danach entscheidet die Bewertung. */
 const PREF: Record<SpeakLang, string[]> = {
   fr: ['fr_FR-siwis-medium', 'fr_FR-tom-medium', 'fr_FR-upmc-medium', 'fr_FR-gilles-low'],
@@ -71,8 +92,10 @@ export async function installVoice(l: SpeakLang, onProgress: (f: number) => void
   const why = piperBlocker(); if (why) throw new Error(why);
   let id = store.get().settings.voices[l];
   if (!id) { const a = await autoVoice(l); if (!a) throw new Error('Keine Stimme für diese Sprache gefunden.'); id = a.id; store.update(d => { d.settings.voices[l] = a.id; }); }
-  const m = await piper();
-  await m.download(id, (p: { loaded: number; total: number }) => onProgress(p.total ? p.loaded / p.total : 0));
+  // Lädt Modell + Konfiguration (wird im OPFS gespeichert) und startet das Modell einmal –
+  // erst wenn das klappt, gilt die Stimme als bereit.
+  const voiceId = id;
+  await serial(() => session(voiceId, onProgress));
   ready.add(id); changed();
   return id;
 }
@@ -82,8 +105,7 @@ async function piperWav(text: string, l: SpeakLang): Promise<Blob | null> {
   const key = id + '|' + text;
   const cached = await audioGet(key);
   if (cached) return cached;
-  const m = await piper();
-  const wav = await m.predict({ text, voiceId: id });
+  const wav = await serial(async () => (await session(id)).predict(text));
   void audioPut(key, wav);
   return wav;
 }
