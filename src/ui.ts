@@ -67,3 +67,11 @@ export function initNav(defaultView: View, force = false) {
   const hv = location.hash.slice(1) as View;
   nav(!force && RESTORE.includes(hv) ? hv : defaultView, false);
 }
+
+/** Small hurdle for parents-only actions: a multiplication a child won't solve in passing. */
+export function parentGate(fn: Fn) {
+  const a = 12 + Math.floor(Math.random() * 8), b = 13 + Math.floor(Math.random() * 7);
+  const r = window.prompt('Nur für Eltern: Wie viel ist ' + a + ' × ' + b + '?');
+  if (r === null) return;
+  if (Number(r.trim()) === a * b) fn(); else toast('Leider falsch.');
+}

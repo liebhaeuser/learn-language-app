@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { book, GAMES, items, LANGN, loadSet, MODES, prog, store, unlocked, useData } from '../state';
+import { book, GAMES, hardItems, items, LANGN, loadSet, MODES, prog, store, unlocked, useData } from '../state';
 import { go, nav } from '../ui';
-import { startRun } from './Run';
+import { SpeakBtn, startReview, startRun } from './Run';
 import { hasVoice, onSpeechChange, piperReady, wsKnown } from '../lib/speech';
 import * as I from '../icons';
 
 export function Home() {
   const d = useData();
   const b = book();
-  const all = items(b), tp = prog(all), set = loadSet(b);
+  const all = items(b), tp = prog(all), set = loadSet(b), hard = hardItems(b);
   const [, force] = useState(0);
   useEffect(() => onSpeechChange(() => force(x => x + 1)), []);
   useEffect(() => { document.querySelector('.books .seg[aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [b.id]);
@@ -28,6 +28,16 @@ export function Home() {
       </div>
       <div className="ring" style={{ ['--p' as string]: tp }} aria-label={tp + ' Prozent gelernt'}><b>{tp}%<small>gelernt</small></b></div>
     </section>
+    {hard.length > 0 && <section className="card hard">
+      <div className="hardh"><h3>Schwierige Wörter</h3><span className="badge">{hard.length}</span></div>
+      <p className="note" style={{ margin: '4px 0 10px' }}>Diese Wörter hattest du schon falsch (die Zahl zeigt, wie oft). Beim Üben kommt jedes zweimal dran.</p>
+      <ul className="hardl">{hard.slice(0, 5).map(i => <li key={i.id}>
+        <div><b lang={b.lang}>{i.term}</b><span>{i.tr}</span></div>
+        <small className="miss">{i.miss}×</small><SpeakBtn t={i.term} l={b.lang} />
+      </li>)}</ul>
+      {hard.length > 5 && <p className="note" style={{ margin: '0 0 10px' }}>… und {hard.length - 5} weitere</p>}
+      <button className="btn" onClick={() => startReview(hard.slice(0, 15))}>{hard.length > 15 ? 'Die schwierigsten 15 üben' : 'Jetzt üben'}</button>
+    </section>}
     <div className="chs">{b.chapters.map(c => {
       const p = prog(c.items);
       return <button key={c.id} className="ch" onClick={() => c.items.length ? startRun(c.items.slice()) : nav('words')}>

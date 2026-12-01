@@ -6,7 +6,8 @@ export type Lang = 'fr' | 'en';
 export type SpeakLang = 'fr' | 'en' | 'de';
 export type Mode = 'mix' | 'flash' | 'mc' | 'type' | 'listen' | 'build';
 export type Dir = 'fd' | 'df' | 'mix';
-export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; optional?: boolean }
+/** level 0–5 (learning progress), miss = how often answered wrong */
+export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; optional?: boolean }
 export interface Chapter { id: string; title: string; items: Item[] }
 export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[] }
 /** all !== false: learn every non-empty chapter, including ones added later. */
@@ -34,6 +35,8 @@ function fresh(): Data {
   return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {} }, sets: {}, games: {} };
 }
 
+/** Points are also kept in localStorage, written synchronously, so a quick reload can't lose them. */
+const PKEY = 'vokabel-points';
 let data: Data = fresh();
 let ver = 0;
 const subs = new Set<() => void>();
@@ -42,6 +45,7 @@ let saveT: ReturnType<typeof setTimeout> | undefined;
 export async function initStore() {
   const d = await kvGet<Data>('data');
   if (d && d.v === 1 && Array.isArray(d.books)) data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings } };
+  try { const lp = Number(localStorage.getItem(PKEY)); if (lp > data.points) data.points = lp; } catch { /* no storage */ }
 }
 const flush = () => { if (saveT !== undefined) { clearTimeout(saveT); saveT = undefined; void kvSet('data', data); } };
 if (typeof window !== 'undefined') {
@@ -52,6 +56,7 @@ export const store = {
   get: () => data,
   update(fn: (d: Data) => void) {
     fn(data); ver++; subs.forEach(f => f());
+    try { localStorage.setItem(PKEY, String(data.points)); } catch { /* no storage */ }
     clearTimeout(saveT); saveT = setTimeout(() => { saveT = undefined; void kvSet('data', data); }, 250);
   },
   reset() { data = fresh(); this.update(() => {}); }
@@ -63,6 +68,9 @@ export function useData(): Data {
 export const book = () => data.books.find(b => b.id === data.bookId) || data.books[0];
 export const items = (b: Book) => b.chapters.flatMap(c => c.items);
 export const prog = (list: Item[]) => list.length ? Math.round(list.reduce((s, i) => s + (i.level || 0), 0) / (5 * list.length) * 100) : 0;
+/** Words the learner keeps getting wrong: answered wrong before and not yet solid. */
+export const hardItems = (b: Book) => items(b).filter(i => (i.miss || 0) > 0 && (i.level || 0) <= 2)
+  .sort((x, y) => (y.miss || 0) - (x.miss || 0) || (x.level || 0) - (y.level || 0));
 export const unlocked = (g: GameMeta) => data.demo || data.points >= g.need;
 
 export function loadSet(b: Book): LearnSet {

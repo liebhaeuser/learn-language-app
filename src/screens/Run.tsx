@@ -107,6 +107,7 @@ function next(render = true) {
     else { const opts = lv >= 2 ? mixm : mixm.filter(m => m !== 'type'); mode = opts[rnd(opts.length)]; }
   }
   if (mode === 'listen' && noVoice(R.lang)) mode = it.kind === 'sentence' ? 'build' : 'mc';
+  if (R.review && mode === 'flash') mode = it.kind === 'sentence' ? 'build' : 'mc';
   if (it.kind === 'sentence' && mode === 'mc') mode = 'build';
   if (it.kind === 'word' && mode === 'build') mode = 'mc';
   if (mode === 'listen') dir = 'fd';
@@ -134,20 +135,24 @@ function next(render = true) {
   if (render) bump();
 }
 
-let levelBefore = 0;
+let levelBefore = 0, bonus = false, overridden = false;
 function answer(res: CheckResult) {
   if (!R || R.answered || !R.q) return;
   const q = R.q, it = q.it, ok = res !== 'no';
-  levelBefore = it.level || 0;
+  levelBefore = it.level || 0; bonus = false; overridden = false;
   R.answered = true; R.res = res; R.n++;
   if (ok) {
-    R.ok++; R.streak++; R.best = Math.max(R.best, R.streak);
+    R.ok++;
+    // Self-rated cards and "almost" answers don't build the streak; "almost" gives half the points.
+    const counts = res === 'ok' && q.mode !== 'flash';
+    if (counts) { R.streak++; R.best = Math.max(R.best, R.streak); }
     store.update(() => { it.level = Math.min(5, (it.level || 0) + 1); });
-    let p = PTS[q.mode]; if (R.streak % 5 === 0) p += 10;
+    let p = res === 'ok' ? PTS[q.mode] : Math.ceil(PTS[q.mode] / 2);
+    if (counts && R.streak % 5 === 0) { p += 10; bonus = true; }
     R.pts += p; addPoints(p);
   } else {
     R.streak = 0;
-    store.update(() => { it.level = Math.max(0, (it.level || 0) - 1); });
+    store.update(() => { it.level = Math.max(0, (it.level || 0) - 1); it.miss = (it.miss || 0) + 1; });
     if (!R.wrong.includes(it)) R.wrong.push(it);
     if (R.review) { R.queue.push(it); R.qTotal++; }
   }
@@ -159,13 +164,13 @@ function answer(res: CheckResult) {
   }
 }
 
-/** Typed answer was marked wrong but the learner knows it is right (synonym, other spelling). */
+/** Typed answer was marked wrong but the learner knows it is right (synonym, other spelling).
+    Undoes the penalty and the mistake, but gives no points (otherwise "x" + override farms points). */
 function override() {
-  if (!R || !R.answered || R.res !== 'no' || !R.q) return;
-  const q = R.q, it = q.it;
-  R.res = 'almost'; R.ok++; R.streak = 1; R.best = Math.max(R.best, 1);
-  store.update(() => { it.level = Math.min(5, levelBefore + 1); });
-  const p = PTS[q.mode]; R.pts += p; addPoints(p);
+  if (!R || !R.answered || R.res !== 'no' || !R.q || overridden) return;
+  const it = R.q.it;
+  overridden = true; R.ok++;
+  store.update(() => { it.level = levelBefore; it.miss = Math.max(0, (it.miss || 0) - 1); });
   R.wrong = R.wrong.filter(x => x !== it);
   if (R.review) { const k = R.queue.lastIndexOf(it); if (k >= 0) { R.queue.splice(k, 1); R.qTotal--; } }
   saveRun(); bump();
@@ -175,8 +180,10 @@ function finish(full: boolean) {
   if (!R) return;
   clearRun();
   const rv2 = R.review;
-  if (full && R.n > 0 && !rv2) { R.pts += 20; addPoints(20); }
-  RES = { n: R.n, ok: R.ok, pts: R.pts, best: R.best, wrong: R.wrong.slice(), full: full && R.n > 0 && !rv2, review: rv2, done: full, lang: R.lang };
+  // Time-box bonus only for actually working through it (at least 3 answers per minute)
+  const earned = full && !rv2 && R.n >= Math.max(3, Math.round(R.total / 60000) * 3);
+  if (earned) { R.pts += 20; addPoints(20); }
+  RES = { n: R.n, ok: R.ok, pts: R.pts, best: R.best, wrong: R.wrong.slice(), full: earned, review: rv2, done: full, lang: R.lang };
   R = null; bump();
   nav('result', false);
 }
@@ -291,8 +298,9 @@ export function Run() {
         <b>{ok ? (r.res === 'almost' ? 'Fast richtig!' : praise.current) : fNo ? 'Kein Problem – kommt bald nochmal.' : 'Nicht ganz.'}</b>
         {q.mode === 'type' && typed.trim() && (!ok || r.res === 'almost') && <span>Deine Antwort: <em lang={q.ansL}>{typed.trim()}</em></span>}
         {((!ok && !fNo) || r.res === 'almost') && <span>Richtig ist: <strong lang={q.ansL}>{q.ans}</strong></span>}
-        {q.mode === 'type' && !ok && <button className="btn ghost sm" id="ovr" onClick={override}>Ich hatte recht</button>}
-        {ok && r.streak % 5 === 0 && <span className="streak">+10 Serienbonus</span>}
+        {q.mode === 'type' && !ok && (overridden ? <span className="ovrd">Zählt nicht als Fehler (ohne Punkte).</span>
+          : <button className="btn ghost sm" id="ovr" onClick={override}>Ich hatte recht</button>)}
+        {ok && bonus && <span className="streak">+10 Serienbonus</span>}
         <button ref={nxRef} className="btn" id="nx" onClick={() => (isLast ? finish(true) : next())}>{isLast ? 'Ergebnis' : 'Weiter'}</button>
       </div>}</div>
     </section>
@@ -305,7 +313,7 @@ export function Result() {
   if (!RES) return null;
   const r = RES, pct = r.n ? Math.round(r.ok / r.n * 100) : 0;
   return <section className="card">
-    <h2>{r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.full ? 'Zeit um – gut gemacht!' : 'Einheit beendet'}</h2>
+    <h2>{r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.done ? 'Zeit um – gut gemacht!' : 'Einheit beendet'}</h2>
     <div className="stats"><div><b>{r.n}</b><span>Fragen</span></div><div><b>{pct}%</b><span>richtig</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
     {r.full && <p className="bonus">inklusive 20 Bonuspunkte für die ganze Timebox</p>}
     {r.best >= 5 && <p>Beste Serie: {r.best} richtig hintereinander</p>}

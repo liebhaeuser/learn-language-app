@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { book, GAMES, items, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
-import { ask, nav, setGuard, toast } from '../ui';
+import { nav, parentGate, setGuard, toast } from '../ui';
 import { speak } from '../lib/speech';
 import { SpeakBtn } from './Run';
 import * as I from '../icons';
@@ -37,7 +37,7 @@ export function Games() {
     <div className="acts" style={{ justifyContent: 'center', marginTop: 16 }}>
       {d.demo
         ? <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = false; })}>Sperre wieder einschalten</button>
-        : GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => ask('Nur für Eltern oder zum Testen: Damit sind alle Spiele sofort offen, ohne Punkte zu sammeln.', 'Freischalten', () => store.update(dd => { dd.demo = true; }))}>Für Eltern: alle Spiele freischalten</button>}
+        : GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => parentGate(() => store.update(dd => { dd.demo = true; }))}>Für Eltern: alle Spiele freischalten</button>}
     </div>
   </>;
 }

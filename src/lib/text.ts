@@ -56,7 +56,11 @@ export function check(input: string, ans: string): CheckResult {
   const opts = variants(ans);
   if (opts.some(o => o === v || translit(o) === translit(v))) return 'ok';
   const flat = (s: string) => deacc(translit(s));
-  const art = (s: string) => flat(s).replace(/^(der|die|das|ein|eine|le|la|les|un|une|l'|the|an|a|to) ?/, '');
+  const ART = /^(?:(der|die|das|den|ein|eine|le|la|les|un|une|the|an|a|to) |(l'))/;
+  const art = (s: string) => flat(s).replace(ART, '');
+  const artOf = (s: string) => { const m = flat(s).match(ART); return m ? (m[1] || m[2]) : ''; };
+  // a different article with the same noun is a gender mistake (la chat, die Hund): wrong
+  if (opts.some(o => artOf(o) && artOf(v) && artOf(o) !== artOf(v) && art(o) === art(v) && !['the', 'a', 'an', 'to'].includes(artOf(o)))) return 'no';
   if (opts.some(o => flat(o) === flat(v) || art(o) === art(v) || (o.length > 4 && dlev(flat(o), flat(v)) <= (o.length > 9 ? 2 : 1)))) return 'almost';
   return 'no';
 }

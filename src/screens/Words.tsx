@@ -63,7 +63,7 @@ export function Words() {
       <ul className="wl">{c.items.map(i => <li key={i.id}>
         <span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span>
         <span className="t" lang={b.lang}>{i.term}</span>
-        <span className="tr">{i.tr}{i.ex && <small className="ex" lang={b.lang}>{i.ex}</small>}</span>
+        <span className="tr">{i.tr}{i.ex && <small className="ex" lang={b.lang}>{i.ex}</small>}{(i.miss || 0) > 0 && (i.level || 0) <= 2 && <small className="miss">schwierig · {i.miss}× falsch</small>}</span>
         <SpeakBtn t={i.term} l={b.lang} />
         <button className="ico del" aria-label={i.term + ' löschen'} onClick={() => del(c.id, i.id)}><I.X /></button>
       </li>)}</ul>
