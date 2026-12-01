@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { book, items, LANGN, loadSet, MODES, PTS, store, type Item, type Lang, type Mode, type SpeakLang } from '../state';
+import { book, items, LANGN, loadSet, lrsOn, MODES, PTS, store, type Item, type Lang, type Mode, type SpeakLang } from '../state';
 import { addPoints, ask, nav, setGuard, toast } from '../ui';
-import { check, rnd, shuffle, tokens, type CheckResult } from '../lib/text';
+import { check, checkLenient, rnd, shuffle, tokens, type CheckResult } from '../lib/text';
 import { getLastSaid, noVoice, speak } from '../lib/speech';
 import * as I from '../icons';
 
@@ -130,12 +130,31 @@ function next(render = true) {
     while (k++ < 6 && s.every((x, j) => x.i === j)) s = shuffle(p);
     q.pool = s;
   }
+  spelling = false; articleHint = false;
   Object.assign(R, { q, answered: false, res: null, flipped: false, built: [], chosen: null });
   saveRun();
   if (render) bump();
 }
 
 let levelBefore = 0, bonus = false, overridden = false;
+/* LRS mode: the typed answer had the right meaning but a spelling slip / the wrong article */
+let spelling = false, articleHint = false;
+function submitTyped(typed: string) {
+  if (!R || !R.q || R.answered) return;
+  const q = R.q, it = q.it;
+  if (!lrsOn('lenient')) { answer(check(typed, q.ans)); trackSpelling(it, false); return; }
+  const key = q.ansL === 'de' ? 'tr' : 'term';
+  const others = R.all.filter(x => x !== it).map(x => x[key]);
+  const r = checkLenient(typed, q.ans, q.ansL, others);
+  if (r === 'spelling') { spelling = true; answer(lrsOn('meaning') ? 'ok' : 'almost'); trackSpelling(it, true); }
+  else if (r === 'article') { articleHint = true; answer('no'); }
+  else { answer(r === 'ok' ? 'ok' : 'no'); trackSpelling(it, false); }
+}
+/** Spelling level (sp) separate from the meaning level: words known but misspelt come back for writing. */
+function trackSpelling(it: Item, slip: boolean) {
+  if (!R || R.res === 'no') return;
+  store.update(() => { const sp = it.sp ?? 2; it.sp = slip ? Math.max(0, sp - 1) : Math.min(5, sp + 1); });
+}
 function answer(res: CheckResult) {
   if (!R || R.answered || !R.q) return;
   const q = R.q, it = q.it, ok = res !== 'no';
@@ -157,8 +176,9 @@ function answer(res: CheckResult) {
     if (R.review) { R.queue.push(it); R.qTotal++; }
   }
   saveRun(); bump();
-  const spoken = store.get().settings.auto ? speak(it.term, R.lang) : Promise.resolve();
-  if (ok && !R.over) {
+  const readAll = lrsOn('readAll');
+  const spoken = store.get().settings.auto || readAll ? speak(it.term, R.lang, { slow: readAll }) : Promise.resolve();
+  if (ok && !R.over && !store.get().settings.lrs.on) {
     const min = new Promise(r => setTimeout(r, q.mode === 'build' ? 1200 : 900));
     Promise.all([spoken, min]).then(() => setTimeout(() => { if (R && R.answered && R.q === q && !R.over) next(); }, 250));
   }
@@ -181,7 +201,8 @@ function finish(full: boolean) {
   clearRun();
   const rv2 = R.review;
   // Time-box bonus only for actually working through it (at least 3 answers per minute)
-  const earned = full && !rv2 && R.n >= Math.max(3, Math.round(R.total / 60000) * 3);
+  const mins = Math.round(R.total / 60000);
+  const earned = full && !rv2 && R.n >= (lrsOn('hideTimer') ? Math.max(2, mins) : Math.max(3, mins * 3));
   if (earned) { R.pts += 20; addPoints(20); }
   RES = { n: R.n, ok: R.ok, pts: R.pts, best: R.best, wrong: R.wrong.slice(), full: earned, review: rv2, done: full, lang: R.lang };
   R = null; bump();
@@ -249,15 +270,17 @@ export function Run() {
   return <>
     <div className="runtop">
       <button className="btn ghost" onClick={() => (r.n > 0 ? confirmQuit() : finish(false))}>Beenden</button>
-      <div className={'tbar' + (!r.review && left < 60000 ? ' late' : '')}><i style={{ width: barW + '%' }} /></div>
-      <span id="tleft">{r.review ? rest + ' übrig' : r.over ? 'Zeit um' : fmt(left)}</span>
+      {r.review || !lrsOn('hideTimer') ? <>
+        <div className={'tbar' + (!r.review && left < 60000 ? ' late' : '')}><i style={{ width: barW + '%' }} /></div>
+        <span id="tleft">{r.review ? rest + ' übrig' : r.over ? 'Zeit um' : fmt(left)}</span>
+      </> : <span className="tbar-off" />}
     </div>
     <div className="meta"><span>{r.streak >= 3 ? r.streak + ' richtig in Folge' : ''}</span><span>Diese Runde: +<b id="rpts">{r.pts}</b></span></div>
     <section className="card qcard" id="q">
       <div className="mode">{MODES[q.mode]}{q.mode === 'build' ? ' · bau den Satz auf ' + LANGN[r.lang] : ''}</div>
       {q.mode === 'listen'
         ? <><div className="ask"><button className="ico big" onClick={() => speak(q.it.term, r.lang, { slow: getLastSaid() === q.it.term })}><I.Spk /><span>Nochmal anhören</span></button></div><div className="mode">Was bedeutet das?</div></>
-        : <div className="ask" lang={q.askL}><span>{q.ask}</span>{q.askL !== 'de' && <SpeakBtn t={q.ask} l={q.askL} />}</div>}
+        : <div className="ask" lang={q.askL}><span>{q.ask}</span>{(q.askL !== 'de' || lrsOn('readAll')) && <SpeakBtn t={q.ask} l={q.askL} />}</div>}
 
       {q.mode === 'flash' && <>
         {r.flipped && <div className="back"><span lang={q.ansL}>{q.ans}</span>{q.it.ex && <small className="ex" lang={r.lang}>{q.it.ex}</small>}</div>}
@@ -272,7 +295,7 @@ export function Run() {
       })}</div>}
 
       {q.mode === 'type' && <>
-        <form className="tf" onSubmit={e => { e.preventDefault(); if (typed.trim()) answer(check(typed, q.ans)); }}>
+        <form className="tf" onSubmit={e => { e.preventDefault(); if (typed.trim()) submitTyped(typed); }}>
           <input ref={tiRef} id="ti" value={typed} onChange={e => setTyped(e.target.value)} disabled={r.answered} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Übersetzung" lang={q.ansL} aria-label="Antwort" />
           <button className="btn" disabled={r.answered}>Prüfen</button>
         </form>
@@ -295,9 +318,12 @@ export function Run() {
       </>}
 
       <div id="fb" aria-live="polite">{r.answered && <div className={'fb ' + (ok ? 'ok' : 'no')}>
-        <b>{ok ? (r.res === 'almost' ? 'Fast richtig!' : praise.current) : fNo ? 'Kein Problem – kommt bald nochmal.' : 'Nicht ganz.'}</b>
-        {q.mode === 'type' && typed.trim() && (!ok || r.res === 'almost') && <span>Deine Antwort: <em lang={q.ansL}>{typed.trim()}</em></span>}
-        {((!ok && !fNo) || r.res === 'almost') && <span>Richtig ist: <strong lang={q.ansL}>{q.ans}</strong></span>}
+        {spelling ? <><b>Richtig! So schreibt man es:</b><span className="spellans"><strong lang={q.ansL}>{q.ans}</strong>{lrsOn('readAll') && <SpeakBtn t={q.ans} l={q.ansL} />}</span></>
+          : <>
+        <b>{ok ? (r.res === 'almost' ? 'Fast richtig!' : praise.current) : articleHint ? 'Das Wort stimmt – nur der Artikel nicht.' : fNo ? 'Kein Problem – kommt bald nochmal.' : 'Nicht ganz.'}</b>
+        {q.mode === 'type' && typed.trim() && (!ok || r.res === 'almost') && !store.get().settings.lrs.on && <span>Deine Antwort: <em lang={q.ansL}>{typed.trim()}</em></span>}
+        {((!ok && !fNo) || r.res === 'almost') && <span>Richtig ist: <strong lang={q.ansL}>{q.ans}</strong>{lrsOn('readAll') && <SpeakBtn t={q.ans} l={q.ansL} />}</span>}
+          </>}
         {q.mode === 'type' && !ok && (overridden ? <span className="ovrd">Zählt nicht als Fehler (ohne Punkte).</span>
           : <button className="btn ghost sm" id="ovr" onClick={override}>Ich hatte recht</button>)}
         {ok && bonus && <span className="streak">+10 Serienbonus</span>}
@@ -313,9 +339,11 @@ export function Result() {
   if (!RES) return null;
   const r = RES, pct = r.n ? Math.round(r.ok / r.n * 100) : 0;
   return <section className="card">
-    <h2>{r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.done ? 'Zeit um – gut gemacht!' : 'Einheit beendet'}</h2>
-    <div className="stats"><div><b>{r.n}</b><span>Fragen</span></div><div><b>{pct}%</b><span>richtig</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
-    {r.full && <p className="bonus">inklusive 20 Bonuspunkte für die ganze Timebox</p>}
+    <h2>{r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.done ? (pct >= 60 ? 'Zeit um – gut gemacht!' : 'Zeit um!') : 'Einheit beendet'}</h2>
+    {lrsOn('noPercent')
+      ? <div className="stats"><div><b>{r.ok}</b><span>gewusst</span></div><div><b>{r.wrong.length}</b><span>üben wir noch</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
+      : <div className="stats"><div><b>{r.n}</b><span>Fragen</span></div><div><b>{pct}%</b><span>richtig</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>}
+    {r.full && <p className="bonus">inklusive 20 Bonuspunkte {lrsOn('hideTimer') ? 'fürs Dranbleiben' : 'für die ganze Timebox'}</p>}
     {r.best >= 5 && <p>Beste Serie: {r.best} richtig hintereinander</p>}
     {r.n > 0 && <p className="verdict">{pct >= 90 ? 'Super – das sitzt!' : pct >= 70 ? 'Gut gemacht!' : pct >= 40 ? 'Guter Anfang – wiederhol die Fehler, dann sitzen sie.' : 'Dranbleiben – mit jeder Runde wird es leichter.'}</p>}
     {r.wrong.length ? <>

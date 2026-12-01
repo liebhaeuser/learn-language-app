@@ -236,3 +236,15 @@ body[data-view=run] .toast,body[data-view=game] .toast,body[data-view=scan] .toa
 .ovrd{font-size:14px;color:var(--mut)}
 .acts + h3{margin-top:24px}.stats + p{margin-top:14px}
 .hardl{list-style:none;padding:0;margin:0 0 12px}.hardl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.hardl li:last-child{border-bottom:0}.hardl b{display:block;font-weight:600;line-height:1.3}.hardl span{display:block;color:var(--mut);font-size:14px;line-height:1.3}
+
+/* LRS mode */
+#lrs h4{margin:16px 0 6px;font-size:15px}
+.note.small{font-size:13px;margin-top:2px}
+.tbar-off{flex:1}
+.spellans{display:flex;align-items:center;gap:10px}.spellans strong{font-size:1.35em}
+body.lrs-read{letter-spacing:.05em;word-spacing:.16em}
+body.lrs-read main{line-height:1.7}
+body.lrs-read .ex,body.lrs-read em,body.lrs-read i{font-style:normal}
+body.lrs-read .fb{flex-direction:column;align-items:flex-start}
+.bonus{color:var(--ok)}
+.setts label input{flex:0 0 auto}

@@ -24,6 +24,8 @@ export function App() {
 
   useEffect(() => { const resumed = resumeRun(); initNav(resumed ? 'run' : 'home', resumed); }, []);
   useEffect(() => { document.body.dataset.view = view; }, [view]);
+  const lrsRead = d.settings.lrs.on && d.settings.lrs.readable;
+  useEffect(() => { document.body.classList.toggle('lrs-read', lrsRead); }, [lrsRead]);
   useEffect(() => {
     if (!plus) return;
     setPlusList(l => [...l, plus]);

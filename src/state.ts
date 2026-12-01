@@ -7,12 +7,19 @@ export type SpeakLang = 'fr' | 'en' | 'de';
 export type Mode = 'mix' | 'flash' | 'mc' | 'type' | 'listen' | 'build';
 export type Dir = 'fd' | 'df' | 'mix';
 /** level 0–5 (learning progress), miss = how often answered wrong */
-export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; optional?: boolean }
+export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; optional?: boolean }
 export interface Chapter { id: string; title: string; items: Item[] }
 export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[] }
 /** all !== false: learn every non-empty chapter, including ones added later. */
 export interface LearnSet { ch: string[]; min: number; mode: Mode; dir: Dir; all?: boolean }
-export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>> }
+/** "Leichter lesen & schreiben" (LRS mode). Reading/listening helpers are set by the child,
+    grading helpers (lenient, meaning) only behind the parents gate unless kidMayGrade. */
+export interface Lrs {
+  on: boolean; lenient: boolean; meaning: boolean; kidMayGrade: boolean;
+  hideTimer: boolean; readAll: boolean; readable: boolean; noPercent: boolean;
+}
+export const LRS_OFF: Lrs = { on: false, lenient: false, meaning: false, kidMayGrade: false, hideTimer: false, readAll: false, readable: false, noPercent: false };
+export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>>; lrs: Lrs }
 export interface Data {
   v: 1; points: number; demo: boolean; bookId: string; books: Book[];
   settings: Settings; sets: Record<string, LearnSet>; games: Record<string, { best: number; plays: number }>;
@@ -32,7 +39,7 @@ export const GAMES: GameMeta[] = [
 ];
 
 function fresh(): Data {
-  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {} }, sets: {}, games: {} };
+  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {}, lrs: { ...LRS_OFF } }, sets: {}, games: {} };
 }
 
 /** Points are also kept in localStorage, written synchronously, so a quick reload can't lose them. */
@@ -44,7 +51,7 @@ let saveT: ReturnType<typeof setTimeout> | undefined;
 
 export async function initStore() {
   const d = await kvGet<Data>('data');
-  if (d && d.v === 1 && Array.isArray(d.books)) data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings } };
+  if (d && d.v === 1 && Array.isArray(d.books)) data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } };
   try { const lp = Number(localStorage.getItem(PKEY)); if (lp > data.points) data.points = lp; } catch { /* no storage */ }
 }
 const flush = () => { if (saveT !== undefined) { clearTimeout(saveT); saveT = undefined; void kvSet('data', data); } };
@@ -71,6 +78,8 @@ export const prog = (list: Item[]) => list.length ? Math.round(list.reduce((s, i
 /** Words the learner keeps getting wrong: answered wrong before and not yet solid. */
 export const hardItems = (b: Book) => items(b).filter(i => (i.miss || 0) > 0 && (i.level || 0) <= 2)
   .sort((x, y) => (y.miss || 0) - (x.miss || 0) || (x.level || 0) - (y.level || 0));
+/** Is an LRS helper active (master switch on and the helper on)? */
+export const lrsOn = (k: Exclude<keyof Lrs, 'on'>) => data.settings.lrs.on && !!data.settings.lrs[k];
 export const unlocked = (g: GameMeta) => data.demo || data.points >= g.need;
 
 export function loadSet(b: Book): LearnSet {

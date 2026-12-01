@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LANGN, store, useData, type SpeakLang } from '../state';
+import { LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang } from '../state';
 import { ask, nav, parentGate, toast } from '../ui';
 import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
@@ -68,6 +68,7 @@ export function Settings() {
       })}
       <button className="btn ghost" style={{ marginTop: 12 }} onClick={async () => { await audioClear(); toast('Vorlese-Speicher geleert'); }}>Vorlese-Speicher leeren</button>
     </section>
+    <LrsCard />
     <section className="card">
       <h3>Spiele</h3>
       <p className="note" style={{ marginTop: 6 }}>Spiele werden mit Punkten freigeschaltet: Luftballons ab 100, Memory ab 300, Buchstabensalat ab 600, Kugel-Labyrinth ab 1000.</p>
@@ -80,4 +81,37 @@ export function Settings() {
     </section>
     <p className="note">Alle Daten bleiben auf diesem Gerät. Installiere die App über das Browser-Menü („App installieren“ bzw. „Zum Home-Bildschirm“), damit sie offline funktioniert und Daten nicht vom Browser gelöscht werden.</p>
   </>;
+}
+
+/* "Leichter lesen & schreiben": reading/listening helpers are set by the child; the grading
+   helpers change how answers are scored and need the parents gate unless they allowed it. */
+function LrsCard() {
+  const d = useData(), L = d.settings.lrs;
+  const set = (p: Partial<Lrs>) => store.update(dd => { dd.settings.lrs = { ...dd.settings.lrs, ...p }; });
+  const grading = (fn: () => void) => (L.kidMayGrade ? fn() : parentGate(fn));
+  const sw = (k: keyof Lrs, label: string, onChange?: (v: boolean) => void) =>
+    <label><input type="checkbox" role="switch" checked={!!L[k]} onChange={e => (onChange ? onChange(e.target.checked) : set({ [k]: e.target.checked } as Partial<Lrs>))} /> {label}</label>;
+  return <section className="card" id="lrs">
+    <h3>Leichter lesen &amp; schreiben</h3>
+    <p className="note" style={{ marginTop: 6 }}>Mehr Vorlesen, kein Zeitdruck, ruhigere Darstellung. Auf Wunsch zählt die Bedeutung mehr als die Rechtschreibung.</p>
+    <p className="note small">Empfohlen bei Lese-Rechtschreib-Schwäche (LRS/Legasthenie).</p>
+    <div className="setts">{sw('on', 'einschalten', v => set(v
+      ? { on: true, hideTimer: true, readAll: true, readable: true, noPercent: true }
+      : { ...LRS_OFF, kidMayGrade: L.kidMayGrade }))}</div>
+    {L.on && <>
+      <h4>Lesen &amp; Hören</h4>
+      <div className="setts">
+        {sw('readAll', 'alles vorlesen (auch deutsche Fragen und die Lösung)')}
+        {sw('hideTimer', 'Uhr ausblenden')}
+        {sw('readable', 'größere Abstände beim Lesen')}
+        {sw('noPercent', 'Ergebnis ohne Prozent')}
+      </div>
+      <h4>Bewertung</h4>
+      <p className="note">Beim Eintippen zählen lautähnliche Schreibweisen, fehlende Akzente und kleine Tippfehler als richtig, mit vollen Punkten. Die richtige Schreibweise wird gezeigt und vorgelesen. Ein falscher Artikel bleibt ein Fehler.</p>
+      <div className="setts">
+        {sw('lenient', 'Bedeutung zählt mehr als Rechtschreibung' + (L.kidMayGrade ? '' : ' (Eltern)'), v => grading(() => set({ lenient: v, meaning: v })))}
+        {sw('kidMayGrade', 'Kind darf die Bewertung selbst umschalten (ab ca. 14)', v => parentGate(() => set({ kidMayGrade: v })))}
+      </div>
+    </>}
+  </section>;
 }

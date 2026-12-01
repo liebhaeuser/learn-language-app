@@ -91,3 +91,39 @@ export function stripArticle(term: string, lang: string): string {
   const re = lang === 'fr' ? /^(le|la|les|un|une|des)\s+|^l'/i : /^(to|the|a|an)\s+/i;
   return term.replace(re, '').trim();
 }
+
+/* ---------- Lenient checking for the LRS mode ---------- */
+export type LenientResult = 'ok' | 'spelling' | 'article' | 'no';
+/** Rough sound-alike key per language: spellings that sound the same map to the same key. */
+const SOUND: Record<string, [RegExp, string][]> = {
+  en: [[/^sch/g, 'sk'], [/ph/g, 'f'], [/au|aw/g, 'o'], [/z/g, 's'], [/ck|q/g, 'k'], [/c(?=[aou]|$)/g, 'k'], [/th/g, 't'], [/wh/g, 'w'], [/(ie|ei|ee|ea|y$)/g, 'i'], [/(ou|ow|oo)/g, 'u'], [/(.)\1+/g, '$1'], [/e(?=\s|$)/g, '']],
+  fr: [[/eaux?|au/g, 'o'], [/(ai|ei|er$|ez$|et$)/g, 'e'], [/qu|k/g, 'k'], [/c(?=[aou])/g, 'k'], [/ph/g, 'f'], [/(.)\1+/g, '$1'], [/[estx](?=\s|$)/g, ''], [/h/g, '']],
+  de: [[/v/g, 'f'], [/(dt|d)(?=\s|$)/g, 't'], [/ie/g, 'i'], [/ck/g, 'k'], [/ph/g, 'f'], [/(.)\1+/g, '$1'], [/h(?=[^aeiou]|$)/g, '']]
+};
+const soundKey = (s: string, lang: string) => (SOUND[lang] || SOUND.en).reduce((t, [re, r]) => t.replace(re, r), s);
+const LART = /^(?:(der|die|das|den|dem|ein|eine|einen|le|la|les|un|une|des|the|an|a|to) |(l'))/;
+const GENDER: Record<string, string> = { le: 'm', un: 'm', la: 'f', une: 'f', der: 'm', den: 'm', dem: 'm', ein: 'm', einen: 'm', die: 'f', eine: 'f', das: 'n' };
+const flatL = (s: string) => deacc(translit(s)).replace(/^(le|la) (?=[aeiouh])/, "l'");
+const splitArt = (s: string) => { const f = flatL(s), m = f.match(LART); return m ? { art: m[1] || m[2], word: f.slice(m[0].length) } : { art: '', word: f }; };
+/** Lenient check: meaning counts. Spelling slips, missing accents, a missing article and
+    sound-alike spellings are "spelling"; a different article is "article"; typing another word
+    of the book ("peach" for "beach") stays wrong. */
+export function checkLenient(input: string, ans: string, lang: string, others: string[] = []): LenientResult {
+  if (check(input, ans) === 'ok') return 'ok';
+  const B = splitArt(norm(expand(input)));
+  if (!B.word) return 'no';
+  const opts = variants(ans).map(splitArt);
+  const own = new Set(opts.map(o => o.word));
+  if (!own.has(B.word) && others.some(x => variants(x).some(y => splitArt(y).word === B.word))) return 'no';
+  for (const A of opts) {
+    if (A.word !== B.word) continue;
+    if (A.art && B.art && A.art !== B.art && GENDER[A.art] && GENDER[B.art] && GENDER[A.art] !== GENDER[B.art]) return 'article';
+    return 'spelling';
+  }
+  for (const A of opts) {
+    const a = A.word, b = B.word;
+    if (a.length >= 3 && dlev(a, b) <= Math.max(1, Math.floor(a.length / 4))) return 'spelling';
+    if (a.length >= 3 && dlev(soundKey(a, lang), soundKey(b, lang)) <= 1) return 'spelling';
+  }
+  return 'no';
+}
