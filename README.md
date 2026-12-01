@@ -41,6 +41,19 @@ Verbindungen annehmen darf: „Erlauben“. Beenden mit Ctrl+C.
 Hinweis: Der Server läuft über http, nicht https. Für die Demo reicht das. Kamera, Bewegungssensor
 und Installation als App funktionieren am Handy erst über https (später über GitHub Pages).
 
+### Über https testen
+
+```
+./serve.sh --https
+```
+
+Startet den Server auf Port 8443 mit einem selbst signierten Zertifikat (wird beim ersten Start
+mit `openssl` im Ordner `.certs/` erzeugt, nicht in Git). Am Handy `https://<IP>:8443` öffnen und die
+Warnung einmal bestätigen (Chrome/Vanadium: „Erweitert“ → „Weiter zu …“, Firefox: „Erweitert“ →
+„Risiko akzeptieren und fortfahren“). Damit funktionieren auch Firefox mit Nur-HTTPS-Modus,
+Kamera und Bewegungssensor. Service Worker (Offline, „App installieren“) laufen mit einem selbst
+signierten Zertifikat nicht – dafür GitHub Pages verwenden.
+
 ## Nächste Schritte
 
 Siehe `docs/plan-v1.md`, Abschnitt „Umsetzung in Etappen“ – als Nächstes: Grundgerüst als PWA
