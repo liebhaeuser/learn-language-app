@@ -18,6 +18,7 @@ Datei: `demo/index.html` · Online: https://claude.ai/artifact/EovwAHbf3ErVR7EAb
 - Enthalten: zwei Bücher mit je 30 selbst erstellten Beispielvokabeln plus Sätzen (nicht aus den Büchern), Kapitelübersicht mit Fortschritt, Lerneinheit mit Timebox (2/5/10/15 Min.), alle Lernmodi (Karteikarten, Multiple Choice, Eintippen mit Akzent-Tasten, Hören, Satzbau, Mix), Richtung wählbar, Sprachausgabe (Handy-Stimme), Punkte mit Serien- und Timebox-Bonus, Ergebnis mit „Fehler wiederholen“, Vokabeln/Kapitel anlegen und löschen, Spiele-Übersicht mit Freischaltung, spielbares Luftballon-Spiel in three.js
 - Noch nicht enthalten: Scan-Funktion, Piper-Stimmen, Memory, Buchstabensalat, Kugel-Labyrinth, Profile, Offline/Installation (die Vorschau-Umgebung erlaubt weder Service Worker, Nachladen von Modellen noch Bewegungssensor – das kommt mit der echten PWA)
 - Daten der Demo liegen nur im Browser (localStorage)
+- Scan in der Demo (Stand 1. Dezember 2026, abends): Foto aufnehmen oder Bild wählen → Bild wird aufbereitet (Graustufen, Kontrast) → Texterkennung mit Tesseract.js (Französisch bzw. Englisch + Deutsch, vom CDN) → Spaltenerkennung (Wort | Beispielsatz | Übersetzung, Lautschrift in [ ] wird entfernt, umgebrochene Zeilen werden zusammengeführt) → Prüfansicht zum Korrigieren, An-/Abhaken und Ergänzen → Übernahme ins gewählte Kapitel, Duplikate im Buch werden übersprungen. Alternative „Text einfügen“ (eine Vokabel pro Zeile, Trennung mit -, =, Tab). Beispielsätze werden gespeichert und auf der Karteikarte angezeigt. In der Vorschau auf claude.ai ist die Texterkennung gesperrt (nur lokal mit ./serve.sh bzw. später auf GitHub Pages).
 
 ## Gestaltung für 10–16-Jährige
 - Spielerisch, aber nicht kindisch – die Älteren sollen sich nicht „zu groß“ dafür fühlen
@@ -179,4 +180,5 @@ Die Demo deckt die Abläufe aus Etappe 3–4 und das Luftballon-Spiel aus Etappe
 - Wie ist der Vokabelteil von way2go! 5 aufgebaut (Spalten, Lautschrift, Beispielsätze)? Ein Link oder Foto einer Vokabelseite wäre ideal.
 - Passen die Punktegrenzen 100 / 300 / 600 / 1000?
 - Feedback zur Demo: Gestaltung, Schwierigkeit, Punkte
+- iPhone-Unterstützung: Safari speichert Daten nicht installierter Web-Apps nur begrenzt; Vibration fehlt; Bewegungssensor braucht Freigabe – soll das iPhone offiziell unterstützt werden?
 - GitHub-Repository: öffentlich (kostenlos) oder privat mit GitHub Pro?
