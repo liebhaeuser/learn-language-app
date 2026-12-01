@@ -1,0 +1,5 @@
+# Install-Skripte von Abhängigkeiten (pnpm fragt seit v11 ausdrücklich nach)
+# false = nicht ausführen; beide werden für die App nicht gebraucht.
+allowBuilds:
+  protobufjs: false
+  tesseract.js: false
