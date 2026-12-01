@@ -46,7 +46,7 @@ export function App() {
   }
   return <>
     <header className="top"><div className="wrap">
-      <button className="brand" onClick={() => go('home')}><i>V</i>Vokabeltraining</button>
+      <button className="brand" onClick={() => go('home')}><I.Logo />Vokabeltraining</button>
       <div className="topr">
         <div className="pts" id="pts"><I.Star /><b id="ptsN">{d.points}</b><span className="sr"> Punkte</span>
           {plusList.map(p => <span key={p.id} className="plus">+{p.n}</span>)}</div>

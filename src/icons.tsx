@@ -8,6 +8,15 @@ export const Trophy = () => <svg viewBox="0 0 24 24" {...S}><path d="M8 4h8v5a4 
 export const List = () => <svg viewBox="0 0 24 24" {...S}><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>;
 export const Books = () => <svg viewBox="0 0 24 24" {...S}><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H10v18H5.5A1.5 1.5 0 0 1 4 19.5zM10 3h4v18h-4zM14.5 4.2l3.6-1 2.9 17-3.6 1z" /></svg>;
 export const Plus = () => <svg viewBox="0 0 24 24" {...S} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>;
+export const Logo = () => <svg viewBox="0 0 512 512" aria-hidden="true">
+  <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5b6bff" /><stop offset="1" stopColor="#3a2fd6" /></linearGradient></defs>
+  <rect width="512" height="512" rx="120" fill="url(#lg)" />
+  <g transform="translate(262 256) scale(1.2)">
+    <rect x="-150" y="-110" width="200" height="150" rx="34" fill="#fff" /><path d="M-110 40l-10 50 55-50z" fill="#fff" />
+    <rect x="-30" y="-30" width="190" height="140" rx="34" fill="#ffd34d" /><path d="M120 110l12 46-52-46z" fill="#ffd34d" />
+    <text x="-50" y="-12" fontFamily="Outfit, Inter, sans-serif" fontWeight="700" fontSize="96" fill="#3a2fd6" textAnchor="middle">A</text>
+    <text x="65" y="78" fontFamily="Outfit, Inter, sans-serif" fontWeight="700" fontSize="96" fill="#3a2fd6" textAnchor="middle">ä</text>
+  </g></svg>;
 export const Gear = () => <svg viewBox="0 0 24 24" {...S}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
 export const Star = () => <svg viewBox="0 0 24 24"><path fill="#ffb627" stroke="#e08a00" strokeWidth="1.2" d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" /></svg>;
 export const ART: Record<string, JSX.Element> = {
