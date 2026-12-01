@@ -1,0 +1,32 @@
+# Sprachen Lern-App
+
+Browser-basierte Vokabel-App (Progressive Web App) für Kinder und Jugendliche von 10–16 Jahren:
+Vokabeln aus dem eigenen Schulbuch scannen, nach Kapiteln ordnen, anhören und in kurzen
+Timeboxes auf verschiedene Arten lernen. Für richtige Antworten gibt es Punkte, mit denen
+kleine 3D-Spiele (three.js) freigeschaltet werden.
+
+- Sprachen: Englisch (way2go! 5) und Französisch (Découvertes 1)
+- Zielgeräte: Android-Handys (Chrome), installierbar und offline nutzbar
+- Sprachausgabe: Piper (lokal im Browser)
+- Hosting: GitHub Pages
+
+## Inhalt
+
+| Pfad | Was |
+|---|---|
+| `demo/index.html` | Erste klickbare Demo als einzelne HTML-Datei (Lernmodi, Timebox, Punkte, Luftballon-Spiel) |
+| `docs/plan-v1.md` | Plan für Version 1: Funktionsumfang, Technik, Datenmodell, Etappen, Entscheidungen, offene Fragen |
+
+## Demo lokal ansehen
+
+`demo/index.html` direkt im Browser öffnen. Für three.js und die Schriften braucht die Seite Internet.
+Die Beispielvokabeln sind selbst erstellt und stammen nicht aus den Schulbüchern.
+Daten werden nur im Browser gespeichert (localStorage).
+
+Online-Version der Demo: https://claude.ai/artifact/EovwAHbf3ErVR7EAbQL4Ls
+Planungs-Whiteboard: https://claude.ai/artifact/3KfbpGtnBw9ZRa8Hofy3qS
+
+## Nächste Schritte
+
+Siehe `docs/plan-v1.md`, Abschnitt „Umsetzung in Etappen“ – als Nächstes: Grundgerüst als PWA
+(React + TypeScript + Vite) mit Veröffentlichung über GitHub Pages.
