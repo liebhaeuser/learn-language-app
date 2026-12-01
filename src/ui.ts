@@ -36,8 +36,10 @@ export function addPoints(n: number) {
 }
 
 /* ---------- Navigation mit Browser-Verlauf ---------- */
-export type View = 'home' | 'setup' | 'games' | 'words' | 'run' | 'result' | 'scan' | 'settings' | 'game';
+export type View = 'home' | 'setup' | 'games' | 'words' | 'run' | 'result' | 'scan' | 'settings' | 'game' | 'books';
 export const NAV: View[] = ['home', 'setup', 'games', 'words', 'settings'];
+/** Ansichten, die nach dem Neuladen wiederhergestellt werden dürfen. */
+const RESTORE: View[] = [...NAV, 'books'];
 export const viewSig = signal<View>('home');
 /** Ein Bildschirm kann das Verlassen abfangen (z. B. laufende Lerneinheit). true = abgefangen. */
 let guard: (() => boolean) | null = null;
@@ -59,8 +61,8 @@ export function initNav(defaultView: View, force = false) {
     if (guard && guard()) { try { history.pushState(null, '', '#' + cur); } catch { /* egal */ } return; }
     askSig.set(null);
     const fallback: View = cur === 'game' ? 'games' : cur === 'scan' ? 'words' : 'home';
-    nav(NAV.includes(hv) ? hv : fallback, false);
+    nav(RESTORE.includes(hv) ? hv : fallback, false);
   });
   const hv = location.hash.slice(1) as View;
-  nav(!force && NAV.includes(hv) ? hv : defaultView, false);
+  nav(!force && RESTORE.includes(hv) ? hv : defaultView, false);
 }

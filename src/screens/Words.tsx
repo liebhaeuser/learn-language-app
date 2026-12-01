@@ -34,7 +34,7 @@ export function Words() {
   };
 
   return <>
-    <h2>Vokabeln · {b.title}</h2>
+    <div className="wordsh"><h2>Vokabeln · {b.title}</h2><button className="btn ghost sm" onClick={() => nav('books')}>Buch wechseln</button></div>
     <section className="card scan">
       <h3>Seite scannen</h3>
       <p>Fotografiere eine Vokabelseite. Die App erkennt Wort, Beispielsatz und Übersetzung – du prüfst alles, bevor es gespeichert wird.</p>

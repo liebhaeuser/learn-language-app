@@ -14,9 +14,10 @@ export function Home() {
   const un = GAMES.filter(unlocked).length;
   const noV = wsKnown() && !hasVoice(b.lang);
   return <>
-    <div className="books">{d.books.map(x =>
+    <div className="books" role="group" aria-label="Buch wählen">{d.books.map(x =>
       <button key={x.id} className="seg" aria-pressed={x.id === b.id} onClick={() => store.update(dd => { dd.bookId = x.id; })}>
-        <span>{x.title}</span><small>{LANGN[x.lang]}</small></button>)}</div>
+        <span>{x.title}</span><small>{LANGN[x.lang]}</small></button>)}
+      <button className="seg more" onClick={() => go('books')} aria-label="Bücher verwalten"><I.Books /><small>{d.books.length > 2 ? 'Alle' : 'Bücher'}</small></button></div>
     <section className="hero">
       <div>
         <h1>{b.title}</h1>
