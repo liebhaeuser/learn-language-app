@@ -7,7 +7,8 @@ export type SpeakLang = 'fr' | 'en' | 'de';
 export type Mode = 'mix' | 'flash' | 'mc' | 'type' | 'listen' | 'build';
 export type Dir = 'fd' | 'df' | 'mix';
 /** level 0–5 (learning progress), miss = how often answered wrong */
-export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; optional?: boolean }
+/** up = day of the last level-up (max one per day), day/hits = correct answers today */
+export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; up?: string; day?: string; hits?: number; optional?: boolean }
 export interface Chapter { id: string; title: string; items: Item[] }
 export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[] }
 /** all !== false: learn every non-empty chapter, including ones added later. */
@@ -23,19 +24,27 @@ export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices
 export interface Data {
   v: 1; points: number; demo: boolean; bookId: string; books: Book[];
   settings: Settings; sets: Record<string, LearnSet>; games: Record<string, { best: number; plays: number }>;
+  gameDay?: { d: string; n: number };
 }
 
 export const LANGN: Record<SpeakLang, string> = { fr: 'Französisch', en: 'Englisch', de: 'Deutsch' };
 export const MODES: Record<Mode, string> = { mix: 'Mix', flash: 'Karteikarten', mc: 'Multiple Choice', type: 'Eintippen', listen: 'Hören', build: 'Satzbau' };
 export const MODEDESC: Record<Mode, string> = { mix: 'alles gemischt', flash: 'umdrehen, selbst bewerten', mc: 'aus 4 Antworten wählen', type: 'Übersetzung schreiben', listen: 'anhören, Bedeutung wählen', build: 'Satz aus Bausteinen' };
-export const PTS: Record<Exclude<Mode, 'mix'>, number> = { flash: 2, mc: 10, listen: 10, type: 15, build: 15 };
+/** Points per correct answer: producing the word is worth more than recognising it. */
+export const PTS: Record<Exclude<Mode, 'mix'>, number> = { flash: 1, mc: 8, listen: 10, type: 20, build: 20 };
+/** Highest level a mode can lead to: self-rated cards and multiple choice don't make a word "learned". */
+export const MAXLEVEL: Record<Exclude<Mode, 'mix'>, number> = { flash: 2, mc: 3, listen: 5, type: 5, build: 5 };
+/** Points from mini games per day that count (games must not replace learning). */
+export const GAME_PTS_PER_DAY = 30;
+/** Local date as YYYY-MM-DD. */
+export const today = () => new Date().toLocaleDateString('sv');
 
 export interface GameMeta { id: 'balloons' | 'memory' | 'scramble' | 'maze'; n: string; need: number; d: string }
 export const GAMES: GameMeta[] = [
   { id: 'balloons', n: 'Luftballons', need: 100, d: 'Ballons steigen auf – tippe den mit der richtigen Vokabel an.' },
-  { id: 'memory', n: 'Memory', need: 300, d: 'Wort und Übersetzung als 3D-Kartenpaare finden.' },
-  { id: 'scramble', n: 'Buchstabensalat', need: 600, d: 'Buchstabenwürfel in die richtige Reihenfolge bringen.' },
-  { id: 'maze', n: 'Kugel-Labyrinth', need: 1000, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
+  { id: 'memory', n: 'Memory', need: 400, d: 'Wort und Übersetzung als 3D-Kartenpaare finden.' },
+  { id: 'scramble', n: 'Buchstabensalat', need: 900, d: 'Buchstabenwürfel in die richtige Reihenfolge bringen.' },
+  { id: 'maze', n: 'Kugel-Labyrinth', need: 1600, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
 ];
 
 function fresh(): Data {

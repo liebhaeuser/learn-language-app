@@ -1,6 +1,5 @@
 /* Memory: Paare aus Wort und Übersetzung finden – 3D-Karten, die sich umdrehen. */
 import type { Item } from '../state';
-import { addPoints } from '../ui';
 import { shuffle } from '../lib/text';
 import { makeStage, pick, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
 
@@ -13,7 +12,7 @@ export function runMemory(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const back = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 340; const x = c.getContext('2d')!;
     x.fillStyle = '#4353ff'; x.fillRect(0, 0, 256, 340); x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 10;
     for (let i = -340; i < 600; i += 46) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 340, 340); x.stroke(); }
-    x.fillStyle = '#fff'; x.font = '600 120px Outfit, Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('V', 128, 176);
+    x.fillStyle = '#fff'; x.font = '600 120px "Outfit Variable", Outfit, "Inter Variable", Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('V', 128, 176);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; })();
   const backMat = new T.MeshBasicMaterial({ map: back });
   let open: C[] = [], moves = 0, mistakes = 0, found = 0, busy = false, done = false, raf = 0, last = performance.now();
@@ -68,7 +67,6 @@ export function runMemory(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   function end() {
     if (done) return; done = true;
     const pts = found === pairs ? Math.max(0, pairs * 5 - mistakes * 2) : 0;
-    if (pts) addPoints(pts);
     const secs = Math.round((performance.now() - t0) / 1000);
     ctx.finish({
       title: found === pairs ? 'Alle Paare gefunden!' : 'Spiel beendet', points: pts,

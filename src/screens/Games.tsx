@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { book, GAMES, items, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
-import { nav, parentGate, setGuard, toast } from '../ui';
+import { book, GAME_PTS_PER_DAY, GAMES, items, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
+import { addGamePoints, nav, parentGate, setGuard, toast } from '../ui';
 import { speak } from '../lib/speech';
 import { SpeakBtn } from './Run';
 import * as I from '../icons';
@@ -22,7 +22,7 @@ export function Games() {
   const d = useData();
   return <>
     <h2>Spiele</h2>
-    <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen.</p>
+    <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen. Aus Spielen zählen höchstens {GAME_PTS_PER_DAY} Punkte pro Tag.</p>
     <div className="games">{GAMES.map(g => {
       const u = unlocked(g);
       return <div key={g.id} className={'game' + (u ? '' : ' locked')} onClick={u ? undefined : () => toast('Noch ' + (g.need - d.points) + ' Punkte bis ' + g.n + ' – lern weiter!', 3000, { label: 'Lernen', fn: () => nav('setup') })}>
@@ -65,7 +65,14 @@ export function GameScreen() {
       api.current = runner(T, stage.current, {
         words, lang: b.lang, hud: hud.current,
         say: t => { void speak(t, b.lang as SpeakLang); },
-        finish: s => {
+        finish: s0 => {
+          // game points count only up to a daily limit, so playing can't replace learning
+          const got = addGamePoints(s0.points);
+          const s: Summary = got === s0.points ? s0 : {
+            ...s0, points: got,
+            stats: s0.stats.map(([l, v]) => (l === 'Punkte' ? [l, '+' + got] : [l, v]) as [string, string | number]),
+            text: (s0.text ? s0.text + ' ' : '') + 'Aus Spielen zählen höchstens ' + GAME_PTS_PER_DAY + ' Punkte pro Tag – für heute ist das Limit erreicht. Punkte gibt es weiter beim Lernen.'
+          };
           sumRef.current = s; setSum(s);
           store.update(dd => { const g = dd.games[current] || { best: 0, plays: 0 }; g.plays++; g.best = Math.max(g.best, s.points); dd.games[current] = g; });
         }

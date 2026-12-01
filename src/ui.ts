@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { GAMES, store } from './state';
+import { GAME_PTS_PER_DAY, GAMES, store, today } from './state';
 
 /* ---------- kleine Ereignis-Hilfe ---------- */
 type Fn = () => void;
@@ -34,6 +34,16 @@ export function addPoints(n: number) {
   plusSig.set({ id: Date.now() + Math.random(), n });
   const g = GAMES.find(g => before < g.need && store.get().points >= g.need && !store.get().demo);
   if (g) toast('Neues Spiel freigeschaltet: ' + g.n + '!', 3500);
+}
+
+/** Points from a mini game: at most GAME_PTS_PER_DAY per day count. Returns the points granted. */
+export function addGamePoints(n: number): number {
+  const d0 = store.get(), t = today();
+  const used = d0.gameDay?.d === t ? d0.gameDay.n : 0;
+  const got = Math.max(0, Math.min(n, GAME_PTS_PER_DAY - used));
+  store.update(d => { d.gameDay = { d: t, n: used + got }; });
+  addPoints(got);
+  return got;
 }
 
 /* ---------- Navigation mit Browser-Verlauf ---------- */

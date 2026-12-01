@@ -14,8 +14,8 @@ export const Logo = () => <svg viewBox="0 0 512 512" aria-hidden="true">
   <g transform="translate(262 256) scale(1.2)">
     <rect x="-150" y="-110" width="200" height="150" rx="34" fill="#fff" /><path d="M-110 40l-10 50 55-50z" fill="#fff" />
     <rect x="-30" y="-30" width="190" height="140" rx="34" fill="#ffd34d" /><path d="M120 110l12 46-52-46z" fill="#ffd34d" />
-    <text x="-50" y="-12" fontFamily="Outfit, Inter, sans-serif" fontWeight="700" fontSize="96" fill="#3a2fd6" textAnchor="middle">A</text>
-    <text x="65" y="78" fontFamily="Outfit, Inter, sans-serif" fontWeight="700" fontSize="96" fill="#3a2fd6" textAnchor="middle">ä</text>
+    <text x="-50" y="-12" fontFamily="'Outfit Variable', Outfit, 'Inter Variable', Inter, sans-serif" fontWeight="700" fontSize="96" fill="#3a2fd6" textAnchor="middle">A</text>
+    <text x="65" y="78" fontFamily="'Outfit Variable', Outfit, 'Inter Variable', Inter, sans-serif" fontWeight="700" fontSize="96" fill="#3a2fd6" textAnchor="middle">ä</text>
   </g></svg>;
 export const Up = () => <svg viewBox="0 0 24 24" {...S}><path d="M6 15l6-6 6 6" /></svg>;
 export const Down = () => <svg viewBox="0 0 24 24" {...S}><path d="M6 9l6 6 6-6" /></svg>;

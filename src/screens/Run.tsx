@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { book, items, LANGN, loadSet, lrsOn, MODES, PTS, store, type Item, type Lang, type Mode, type SpeakLang } from '../state';
+import { book, items, LANGN, loadSet, lrsOn, MAXLEVEL, MODES, PTS, store, today, type Item, type Lang, type Mode, type SpeakLang } from '../state';
 import { addPoints, ask, nav, setGuard, toast } from '../ui';
 import { check, checkLenient, rnd, shuffle, tokens, type CheckResult } from '../lib/text';
 import { getLastSaid, noVoice, speak } from '../lib/speech';
@@ -13,6 +13,8 @@ interface RunState {
   n: number; ok: number; streak: number; best: number; pts: number; wrong: Item[];
   q: Q | null; answered: boolean; res: CheckResult | null; over: boolean; prev: Item | null;
   flipped: boolean; built: number[]; chosen: number | null;
+  /** per round: points from self-rated cards, streak bonuses given, checked (non-card) answers */
+  flashPts?: number; bonusN?: number; cn?: number;
 }
 interface ResultState { n: number; ok: number; pts: number; best: number; wrong: Item[]; full: boolean; review: boolean; done: boolean; lang: Lang }
 
@@ -165,9 +167,21 @@ function answer(res: CheckResult) {
     // Self-rated cards and "almost" answers don't build the streak; "almost" gives half the points.
     const counts = res === 'ok' && q.mode !== 'flash';
     if (counts) { R.streak++; R.best = Math.max(R.best, R.streak); }
-    store.update(() => { it.level = Math.min(5, (it.level || 0) + 1); });
+    if (q.mode !== 'flash') R.cn = (R.cn || 0) + 1;
+    // Level: at most one step per word and day, and only as high as the mode proves
+    // (cards up to 2, multiple choice up to 3, typing/sentences/listening up to 5).
+    const t = today(), hits = it.day === t ? (it.hits || 0) + 1 : 1;
+    store.update(() => {
+      if (it.up !== t && (it.level || 0) < MAXLEVEL[q.mode]) { it.level = (it.level || 0) + 1; it.up = t; }
+      it.day = t; it.hits = hits;
+    });
+    // Points: half for "almost", for the same word from the 3rd time today and for mastered words;
+    // self-rated cards at most 15 per round; streak bonus at most 3 times per round.
     let p = res === 'ok' ? PTS[q.mode] : Math.ceil(PTS[q.mode] / 2);
-    if (counts && R.streak % 5 === 0) { p += 10; bonus = true; }
+    if (hits >= 3) p = Math.ceil(p / 2);
+    if (levelBefore >= 5) p = Math.ceil(p / 2);
+    if (q.mode === 'flash') { p = Math.min(p, Math.max(0, 15 - (R.flashPts || 0))); R.flashPts = (R.flashPts || 0) + p; }
+    if (counts && R.streak % 5 === 0 && (R.bonusN || 0) < 3) { p += 10; bonus = true; R.bonusN = (R.bonusN || 0) + 1; }
     R.pts += p; addPoints(p);
   } else {
     R.streak = 0;
@@ -202,7 +216,8 @@ function finish(full: boolean) {
   const rv2 = R.review;
   // Time-box bonus only for actually working through it (at least 3 answers per minute)
   const mins = Math.round(R.total / 60000);
-  const earned = full && !rv2 && R.n >= (lrsOn('hideTimer') ? Math.max(2, mins) : Math.max(3, mins * 3));
+  const checked = R.cn || 0;   // self-rated cards don't count for the bonus
+  const earned = full && !rv2 && checked >= (lrsOn('hideTimer') ? Math.max(2, mins) : Math.max(3, mins * 3));
   if (earned) { R.pts += 20; addPoints(20); }
   RES = { n: R.n, ok: R.ok, pts: R.pts, best: R.best, wrong: R.wrong.slice(), full: earned, review: rv2, done: full, lang: R.lang };
   R = null; bump();

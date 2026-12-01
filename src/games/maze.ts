@@ -1,7 +1,6 @@
 /* Kugel-Labyrinth: Handy kippen (Bewegungssensor) und die Kugel zur richtigen Übersetzung rollen.
    Ohne Sensor: Pfeiltasten oder mit dem Finger ziehen. */
 import type { Item } from '../state';
-import { addPoints } from '../ui';
 import { rnd, shuffle } from '../lib/text';
 import { makeStage, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
 
@@ -210,7 +209,6 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   }
   function end() {
     if (done) return; done = true;
-    if (pts) addPoints(pts);
     const solved = log.length;
     ctx.finish({
       title: level >= levels.length ? 'Alle Level geschafft!' : 'Spiel beendet', points: pts,

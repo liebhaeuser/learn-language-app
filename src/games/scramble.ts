@@ -1,6 +1,5 @@
 /* Buchstabensalat: Buchstabenwürfel in die richtige Reihenfolge bringen. */
 import type { Item } from '../state';
-import { addPoints } from '../ui';
 import { shuffle, stripArticle } from '../lib/text';
 import { makeStage, pick, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
 
@@ -89,7 +88,6 @@ export function runScramble(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   st.ren.domElement.addEventListener('pointerdown', onDown);
   function end() {
     if (done) return; done = true;
-    if (pts) addPoints(pts);
     ctx.finish({
       title: round >= rounds.length ? 'Alle Wörter geschafft!' : 'Spiel beendet', points: pts,
       stats: [['Gelöst', solved + ' / ' + rounds.length], ['Punkte', '+' + pts]],

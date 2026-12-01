@@ -1,6 +1,5 @@
 /* Luftballons: Ballons mit Vokabeln steigen auf, den mit der passenden Übersetzung antippen. */
 import type { Item } from '../state';
-import { addPoints } from '../ui';
 import { rnd } from '../lib/text';
 import { floatText, makeStage, pick, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
 
@@ -65,7 +64,6 @@ export function runBalloons(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   function end() {
     if (done) return; done = true;
     const tot = score + misses, q = tot ? Math.round(score / tot * 100) : 0, earn = q >= 70, bonus = earn && score >= 10 ? 20 : 0, got = earn ? score * 5 + bonus : 0;
-    if (got) addPoints(got);
     const seen = new Set<string>();
     ctx.finish({
       title: 'Spiel beendet', points: got, stats: [['Treffer', score], ['Fehler', misses], ['Punkte', '+' + got]],

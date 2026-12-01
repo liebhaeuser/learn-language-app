@@ -42,8 +42,8 @@ export function textTexture(T: T3, text: string, o: { w?: number; h?: number; bg
   c.width = w; c.height = h;
   const x = c.getContext('2d')!;
   let fs = o.font ?? Math.round(h * 0.42);
-  x.font = `${o.weight ?? 600} ${fs}px Inter, system-ui, sans-serif`;
-  while (x.measureText(text).width > w * 0.88 && fs > 14) { fs -= 2; x.font = `${o.weight ?? 600} ${fs}px Inter, system-ui, sans-serif`; }
+  x.font = `${o.weight ?? 600} ${fs}px 'Inter Variable', Inter, system-ui, sans-serif`;
+  while (x.measureText(text).width > w * 0.88 && fs > 14) { fs -= 2; x.font = `${o.weight ?? 600} ${fs}px 'Inter Variable', Inter, system-ui, sans-serif`; }
   if (o.bg) {
     const r = o.radius ?? h / 2;
     x.fillStyle = o.bg; x.beginPath();

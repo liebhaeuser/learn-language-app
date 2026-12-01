@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang } from '../state';
+import { GAMES, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang } from '../state';
 import { ask, nav, parentGate, toast } from '../ui';
 import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
@@ -71,7 +71,7 @@ export function Settings() {
     <LrsCard />
     <section className="card">
       <h3>Spiele</h3>
-      <p className="note" style={{ marginTop: 6 }}>Spiele werden mit Punkten freigeschaltet: Luftballons ab 100, Memory ab 300, Buchstabensalat ab 600, Kugel-Labyrinth ab 1000.</p>
+      <p className="note" style={{ marginTop: 6 }}>Spiele werden mit Punkten freigeschaltet: {GAMES.map(g => g.n + ' ab ' + g.need).join(', ')}.</p>
       <button className="btn ghost" onClick={() => d.demo ? store.update(dd => { dd.demo = false; }) : parentGate(() => store.update(dd => { dd.demo = true; }))}>{d.demo ? 'Spiele-Sperre wieder einschalten' : 'Für Eltern: alle Spiele freischalten'}</button>
     </section>
     <section className="card">

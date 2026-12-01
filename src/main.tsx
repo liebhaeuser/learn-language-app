@@ -1,3 +1,6 @@
+/* Fonts are bundled (no request to Google Fonts) */
+import '@fontsource-variable/inter';
+import '@fontsource-variable/outfit';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { App } from './App';
