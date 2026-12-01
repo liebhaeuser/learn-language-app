@@ -11,6 +11,7 @@ export function Home() {
   const all = items(b), tp = prog(all), set = loadSet(b);
   const [, force] = useState(0);
   useEffect(() => onSpeechChange(() => force(x => x + 1)), []);
+  useEffect(() => { document.querySelector('.books .seg[aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [b.id]);
   const un = GAMES.filter(unlocked).length;
   const noV = wsKnown() && !hasVoice(b.lang);
   return <>
@@ -23,7 +24,7 @@ export function Home() {
         <h1>{b.title}</h1>
         <p>{all.length} Einträge in {b.chapters.length} Kapiteln</p>
         <div className="acts"><button className="btn big" onClick={() => startRun()}>Weiterlernen</button><button className="btn alt" onClick={() => go('setup')}>Anpassen</button></div>
-        <p className="sub">{set.min} Min. · {MODES[set.mode]} · {set.ch.length === b.chapters.length ? 'alle Kapitel' : set.ch.length + ' Kapitel'}</p>
+        <p className="sub">{set.min} Min. · {MODES[set.mode]} · {!all.length ? 'noch keine Vokabeln' : set.all !== false ? 'alle Kapitel' : set.ch.length + ' Kapitel'}</p>
       </div>
       <div className="ring" style={{ ['--p' as string]: tp }} aria-label={tp + ' Prozent gelernt'}><b>{tp}%<small>gelernt</small></b></div>
     </section>

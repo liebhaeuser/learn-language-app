@@ -20,9 +20,10 @@ export function toast(text: string, ms = 2600, act?: Toast['act']) {
   toastSig.set({ id: Date.now(), text, act });
   clearTimeout(toastT); toastT = setTimeout(() => toastSig.set(null), ms);
 }
-export interface Ask { text: string; yes: string; no: string; fn: Fn }
+export interface Ask { text: string; yes: string; no: string; fn: Fn; danger: boolean }
 export const askSig = signal<Ask | null>(null);
-export const ask = (text: string, yes: string, fn: Fn, no = 'Abbrechen') => askSig.set({ text, yes, no, fn });
+/** Confirmation dialog. Deleting/resetting is shown as dangerous (red, focus on cancel). */
+export const ask = (text: string, yes: string, fn: Fn, no = 'Abbrechen') => askSig.set({ text, yes, no, fn, danger: /löschen|zurücksetzen/i.test(yes) });
 
 /* ---------- Punkte ---------- */
 export const plusSig = signal<{ id: number; n: number } | null>(null);

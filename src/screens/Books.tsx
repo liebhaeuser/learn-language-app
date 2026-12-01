@@ -39,7 +39,7 @@ export function Books() {
   const [edit, setEdit] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
-  const [lang, setLang] = useState<Lang>('en');
+  const [lang, setLang] = useState<Lang>(() => d.books.filter(b => b.lang === 'fr').length > d.books.filter(b => b.lang === 'en').length ? 'fr' : 'en');
   const [first, setFirst] = useState('Kapitel 1');
 
   const rename = (b: Book) => {
@@ -51,6 +51,7 @@ export function Books() {
   return <>
     <h2>Bücher</h2>
     <p className="note" style={{ marginTop: -6 }}>Lege für jedes Schulbuch ein eigenes Buch an. Kapitel, Vokabeln und Lernfortschritt bleiben getrennt.</p>
+    <button className="btn" style={{ marginBottom: 16 }} onClick={() => { const f = document.getElementById('newbook'); f?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => f?.querySelector('input')?.focus({ preventScroll: true }), 350); }}>+ Neues Buch</button>
 
     <ul className="booklist">{d.books.map(b => {
       const all = items(b), active = b.id === d.bookId;
@@ -70,9 +71,11 @@ export function Books() {
             ? <button className="btn" onClick={() => nav('home')}>Lernen</button>
             : <button className="btn" onClick={() => { store.update(dd => { dd.bookId = b.id; }); nav('home'); }}>Öffnen</button>}
           <button className="btn ghost" onClick={() => { store.update(dd => { dd.bookId = b.id; }); nav('words'); }}>Vokabeln</button>
-          <button className="btn ghost" onClick={() => { setName(b.title); setEdit(b.id); }}>Umbenennen</button>
-          {d.books.length > 1 && <button className="btn ghost danger" onClick={() =>
+          <span className="minor">
+          <button className="btn ghost sm" onClick={() => { setName(b.title); setEdit(b.id); }}>Umbenennen</button>
+          {d.books.length > 1 && <button className="btn ghost sm danger" onClick={() =>
             ask('„' + b.title + '“ mit ' + all.length + ' Einträgen löschen?', 'Löschen', () => deleteBook(b.id))}>Löschen</button>}
+          </span>
         </div>}
       </li>;
     })}</ul>

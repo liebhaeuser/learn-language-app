@@ -14,7 +14,10 @@ export function Setup() {
     <h2>Lerneinheit einrichten</h2>
     <div className="grp"><h3>Kapitel</h3><div className="chips">{b.chapters.map(c => chip(c.id, s.ch.includes(c.id) && c.items.length > 0,
       <>{c.title}{!c.items.length && <small>noch leer</small>}</>,
-      () => upd({ ch: s.ch.includes(c.id) ? s.ch.filter(x => x !== c.id) : [...s.ch, c.id] }), !c.items.length))}</div></div>
+      () => {
+        const ch = s.ch.includes(c.id) ? s.ch.filter(x => x !== c.id) : [...s.ch, c.id];
+        upd({ ch, all: b.chapters.every(x => !x.items.length || ch.includes(x.id)) });
+      }, !c.items.length))}</div></div>
     <div className="grp"><h3>Zeit</h3><div className="chips">{[2, 5, 10, 15].map(m => chip('m' + m, s.min === m, m + ' Min.', () => upd({ min: m })))}</div></div>
     <div className="grp"><h3>Lernart</h3><div className="chips">{(Object.keys(MODES) as Mode[]).map(m => {
       const nv = m === 'listen' && noVoice(b.lang);

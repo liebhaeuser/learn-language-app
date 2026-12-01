@@ -103,12 +103,27 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   };
 
   /* Steuerung */
-  let base: { b: number; g: number } | null = null;
+  /* Tilt input: deviceorientation (Firefox, most browsers) or, if that delivers nothing,
+     the accelerometer via devicemotion (e.g. Vanadium). Zero-only data means the sensors are blocked. */
+  let base: { b: number; g: number } | null = null, mBase: { x: number; y: number } | null = null;
+  let gotOrient = false, gotMotion = false, sawSignal = false;
+  const clamp = (v: number) => Math.max(-1, Math.min(1, v));
   const onOrient = (e: DeviceOrientationEvent) => {
     if (e.beta == null || e.gamma == null) return;
+    if (e.beta !== 0 || e.gamma !== 0) sawSignal = true;
+    gotOrient = true;
     if (!base) base = { b: e.beta, g: e.gamma };
-    tilt.x = Math.max(-1, Math.min(1, (e.gamma - base.g) / 25));
-    tilt.y = Math.max(-1, Math.min(1, -(e.beta - base.b) / 25));
+    tilt.x = clamp((e.gamma - base.g) / 25);
+    tilt.y = clamp(-(e.beta - base.b) / 25);
+  };
+  const onMotion = (e: DeviceMotionEvent) => {
+    const a = e.accelerationIncludingGravity;
+    if (gotOrient || !a || a.x == null || a.y == null) return;
+    if (a.x !== 0 || a.y !== 0 || (a.z ?? 0) !== 0) sawSignal = true;
+    gotMotion = true;
+    if (!mBase) mBase = { x: a.x, y: a.y };
+    tilt.x = clamp(-(a.x - mBase.x) / 4);
+    tilt.y = clamp(-(a.y - mBase.y) / 4);
   };
   const onKey = (e: KeyboardEvent) => {
     const v = e.type === 'keydown' ? 1 : 0;
@@ -133,8 +148,17 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
       if (DOE && typeof DOE.requestPermission === 'function') await DOE.requestPermission();
     } catch { /* abgelehnt – dann eben Ziehen/Pfeiltasten */ }
     window.addEventListener('deviceorientation', onOrient);
+    window.addEventListener('devicemotion', onMotion);
+    setTimeout(() => {
+      if (done || sawSignal || !('ontouchstart' in window)) return;
+      const n = document.createElement('div'); n.className = 'sensorhint';
+      n.innerHTML = (gotOrient || gotMotion)
+        ? '<b>Der Bewegungssensor liefert keine Werte.</b> Unter GrapheneOS: Browser-App lange drücken → App-Info → Berechtigungen → <i>Sensoren</i> erlauben. Bis dahin: auf dem Spielfeld ziehen.'
+        : '<b>Kein Bewegungssensor gefunden.</b> Erlaube in den Website-Einstellungen des Browsers „Bewegungssensoren“. Bis dahin: auf dem Spielfeld ziehen.';
+      el.appendChild(n); setTimeout(() => n.remove(), 9000);
+    }, 2500);
     try { await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('portrait'); } catch { /* nicht überall möglich */ }
-    base = null; sb.remove(); running = true; last = performance.now();
+    base = null; mBase = null; sb.remove(); running = true; last = performance.now();
   };
 
   function collide() {
@@ -200,7 +224,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     end,
     dispose() {
       done = true; cancelAnimationFrame(raf);
-      window.removeEventListener('deviceorientation', onOrient); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
+      window.removeEventListener('deviceorientation', onOrient); window.removeEventListener('devicemotion', onMotion); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
       st.ren.domElement.removeEventListener('pointerdown', onPD); window.removeEventListener('pointermove', onPM); window.removeEventListener('pointerup', onPU);
       try { (screen.orientation as unknown as { unlock?: () => void }).unlock?.(); } catch { /* egal */ }
       sb.remove(); wallMat.dispose(); floorMat.dispose(); ballMat.dispose(); st.dispose();

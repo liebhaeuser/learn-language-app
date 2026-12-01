@@ -9,7 +9,8 @@ export type Dir = 'fd' | 'df' | 'mix';
 export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; optional?: boolean }
 export interface Chapter { id: string; title: string; items: Item[] }
 export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[] }
-export interface LearnSet { ch: string[]; min: number; mode: Mode; dir: Dir }
+/** all !== false: learn every non-empty chapter, including ones added later. */
+export interface LearnSet { ch: string[]; min: number; mode: Mode; dir: Dir; all?: boolean }
 export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>> }
 export interface Data {
   v: 1; points: number; demo: boolean; bookId: string; books: Book[];
@@ -66,7 +67,8 @@ export const unlocked = (g: GameMeta) => data.demo || data.points >= g.need;
 
 export function loadSet(b: Book): LearnSet {
   const s = data.sets[b.id], ids = new Set(b.chapters.map(c => c.id));
-  if (s) return { ...s, ch: s.ch.filter(id => ids.has(id)) };
-  return { ch: b.chapters.filter(c => c.items.length).map(c => c.id), min: 5, mode: 'mix', dir: 'fd' };
+  const filled = b.chapters.filter(c => c.items.length).map(c => c.id);
+  if (s) return { ...s, ch: s.all === false ? s.ch.filter(id => ids.has(id)) : filled };
+  return { ch: filled, min: 5, mode: 'mix', dir: 'fd', all: true };
 }
 export function storeSet(bookId: string, s: LearnSet) { store.update(d => { d.sets[bookId] = s; }); }

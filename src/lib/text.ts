@@ -20,14 +20,44 @@ export function lev(a: string, b: string): number {
   return p[b.length];
 }
 
+/** Edit distance that counts a swap of two neighbouring letters as one typo (optimal string alignment). */
+export function dlev(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    const c = a[i - 1] === b[j - 1] ? 0 : 1;
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+
+/* Dictionary placeholders: "etw." / "jdm." are written out, English "sth" / "sb" are optional. */
+const PLACEHOLDERS: [RegExp, string][] = [
+  [/\betw\.?(?=\s|$)/g, 'etwas'], [/\bjdm\.?(?=\s|$)/g, 'jemandem'], [/\bjdn\.?(?=\s|$)/g, 'jemanden'], [/\bjds\.?(?=\s|$)/g, 'jemandes'],
+  [/\b(sth|sb|s\.th\.|s\.b\.|qn|qc|qqn|qqch)\.?(?=\s|$)/g, '']
+];
+const expand = (s: string) => PLACEHOLDERS.reduce((t, [re, r]) => t.replace(re, r), s.toLowerCase());
+/** Umlauts typed without the special keys count as correct (ae = ä, oe = ö, ue = ü, ss = ß). */
+const translit = (s: string) => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+/** All accepted spellings of an answer: alternatives split at , ; /, with and without the parts in brackets. */
+export function variants(ans: string): string[] {
+  const out = new Set<string>();
+  for (const a of [ans, ...ans.split(/\s*[,;/]\s*/)]) {
+    for (const x of [a.replace(/[()]/g, ''), a.replace(/\([^)]*\)/g, '')]) { const v = norm(expand(x)); if (v) out.add(v); }
+  }
+  return [...out];
+}
+
 export type CheckResult = 'ok' | 'almost' | 'no';
-/** Prüft eine eingetippte Antwort: exakt, fast richtig (Akzente, Artikel, ein Tippfehler) oder falsch. */
+/** Checks a typed answer: correct, almost (accents, article, one typo) or wrong. */
 export function check(input: string, ans: string): CheckResult {
-  const v = norm(input);
-  const opts = [norm(ans), ...ans.split(/\s*,\s*/).map(norm)];
-  if (opts.includes(v)) return 'ok';
-  const art = (s: string) => deacc(s).replace(/^(der|die|das|ein|eine|le|la|les|un|une|l'|the|an|a|to) ?/, '');
-  if (opts.some(o => deacc(o) === deacc(v) || art(o) === art(v) || (o.length > 4 && lev(o, v) <= 1))) return 'almost';
+  const v = norm(expand(input));
+  const opts = variants(ans);
+  if (opts.some(o => o === v || translit(o) === translit(v))) return 'ok';
+  const flat = (s: string) => deacc(translit(s));
+  const art = (s: string) => flat(s).replace(/^(der|die|das|ein|eine|le|la|les|un|une|l'|the|an|a|to) ?/, '');
+  if (opts.some(o => flat(o) === flat(v) || art(o) === art(v) || (o.length > 4 && dlev(flat(o), flat(v)) <= (o.length > 9 ? 2 : 1)))) return 'almost';
   return 'no';
 }
 

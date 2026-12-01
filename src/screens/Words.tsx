@@ -5,16 +5,15 @@ import { isSent, norm, uid } from '../lib/text';
 import { warmAudio } from '../lib/speech';
 import { parseText } from '../lib/scanParse';
 import { SpeakBtn } from './Run';
-import { scanFromFile, scanFromRows } from './Scan';
+import { scanFromFile, scanFromRows, takeOpenPaste } from './Scan';
 import * as I from '../icons';
 
 export function Words() {
   useData();
   const b = book();
   const [target, setTarget] = useState(b.chapters[0]?.id || '');
-  const [paste, setPaste] = useState(false);
+  const [paste, setPaste] = useState(takeOpenPaste);
   const [pasteText, setPasteText] = useState('');
-  const [armed, setArmed] = useState(false);
   const chap = b.chapters.find(c => c.id === target) ? target : b.chapters[0]?.id;
   const pasteRef = useRef<HTMLTextAreaElement>(null);
 
@@ -46,6 +45,10 @@ export function Words() {
         <label className="btn ghost" htmlFor="scanf2">Bild wählen</label>
         <input type="file" id="scanf2" accept="image/*" className="sr" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
         <button className="btn ghost" onClick={() => { setPaste(true); setTimeout(() => pasteRef.current?.focus(), 30); }}>Text einfügen</button>
+        <button className="btn ghost" onClick={() => {
+          const sec = document.getElementById('ch-' + chap); const inp = sec?.querySelector<HTMLInputElement>('input[name=term]');
+          sec?.scrollIntoView({ behavior: 'smooth', block: 'end' }); setTimeout(() => inp?.focus({ preventScroll: true }), 350);
+        }}>Wort eintippen</button>
       </div>
       {paste && <form id="pasteform" onSubmit={e => {
         e.preventDefault();
@@ -53,10 +56,10 @@ export function Words() {
         if (!rows.length) { toast('Keine Vokabeln erkannt. Eine pro Zeile, z. B. „la rue - die Straße“.', 4000); return; }
         setPasteText(''); setPaste(false); scanFromRows(rows, chap);
       }}><textarea ref={pasteRef} rows={6} value={pasteText} onChange={e => setPasteText(e.target.value)} aria-label="Vokabeln als Text"
-        placeholder={'Eine Vokabel pro Zeile, z. B.\nla rue - die Straße\nle vélo = das Fahrrad'} /><button className="btn">Zeilen erkennen</button></form>}
+        placeholder={b.lang === 'en' ? 'Eine Vokabel pro Zeile, z. B.\nthe pencil - der Bleistift\nthe ruler = das Lineal' : 'Eine Vokabel pro Zeile, z. B.\nla rue - die Straße\nle vélo = das Fahrrad'} /><button className="btn">Zeilen erkennen</button></form>}
     </section>
 
-    {b.chapters.map((c, ci) => <section key={c.id} className="card"><ChapterHead b={b} c={c} i={ci} />
+    {b.chapters.map((c, ci) => <section key={c.id} id={'ch-' + c.id} className="card"><ChapterHead b={b} c={c} i={ci} />
       <ul className="wl">{c.items.map(i => <li key={i.id}>
         <span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span>
         <span className="t" lang={b.lang}>{i.term}</span>
@@ -70,14 +73,13 @@ export function Words() {
     <section className="card"><h3>Neues Kapitel</h3>
       <form className="add" id="addchap" style={{ marginTop: 10 }} onSubmit={e => {
         e.preventDefault(); const f = e.currentTarget; const t = (f.elements.namedItem('t') as HTMLInputElement).value.trim();
-        if (t) { store.update(() => { b.chapters.push({ id: uid(), title: t, items: [] }); }); f.reset(); }
+        if (!t) return;
+        const id = uid();
+        store.update(() => { b.chapters.push({ id, title: t, items: [] }); }); f.reset();
+        setTarget(id); toast('„' + t + '“ angelegt');
+        setTimeout(() => document.getElementById('ch-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
       }}><input name="t" placeholder="z. B. Unité 3" required aria-label="Kapitelname" /><button className="btn">Anlegen</button></form>
     </section>
-    <button className="btn ghost" id="rs" onClick={() => {
-      if (!armed) { setArmed(true); return; }
-      ask('Wirklich alles zurücksetzen? Alle Vokabeln, Punkte und Einstellungen gehen verloren.', 'Zurücksetzen', () => { store.reset(); nav('home'); toast('Zurückgesetzt'); });
-      setArmed(false);
-    }}>{armed ? 'Wirklich zurücksetzen?' : 'Alles zurücksetzen'}</button>
   </>;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { book, GAMES, items, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
-import { nav, setGuard } from '../ui';
+import { ask, nav, setGuard, toast } from '../ui';
 import { speak } from '../lib/speech';
 import { SpeakBtn } from './Run';
 import * as I from '../icons';
@@ -25,7 +25,7 @@ export function Games() {
     <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen.</p>
     <div className="games">{GAMES.map(g => {
       const u = unlocked(g);
-      return <div key={g.id} className={'game' + (u ? '' : ' locked')}>
+      return <div key={g.id} className={'game' + (u ? '' : ' locked')} onClick={u ? undefined : () => toast('Noch ' + (g.need - d.points) + ' Punkte bis ' + g.n + ' – lern weiter!', 3000, { label: 'Lernen', fn: () => nav('setup') })}>
         <div className="gart">{I.ART[g.id]}</div>
         <div><h3>{g.n}</h3><p>{g.d}</p>
           {u ? <button className="btn" onClick={() => playGame(g.id)}>Spielen</button>
@@ -37,7 +37,7 @@ export function Games() {
     <div className="acts" style={{ justifyContent: 'center', marginTop: 16 }}>
       {d.demo
         ? <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = false; })}>Sperre wieder einschalten</button>
-        : GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = true; })}>Alle Spiele freischalten</button>}
+        : GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => ask('Nur für Eltern oder zum Testen: Damit sind alle Spiele sofort offen, ohne Punkte zu sammeln.', 'Freischalten', () => store.update(dd => { dd.demo = true; }))}>Für Eltern: alle Spiele freischalten</button>}
     </div>
   </>;
 }

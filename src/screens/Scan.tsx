@@ -6,13 +6,23 @@ import { parseOCR } from '../lib/scanParse';
 import { prepImage, recognize } from '../lib/ocr';
 import { warmAudio } from '../lib/speech';
 
-interface Row { on: boolean; term: string; tr: string; ex: string; touched?: boolean }
-interface ScanState { chap: string; state: 'ocr' | 'review' | 'error'; prog: number; msg: string; img: string | null; rows: Row[] }
+interface Row { on: boolean; term: string; tr: string; ex: string; touched?: boolean; dup?: boolean }
+interface ScanState { chap: string; state: 'ocr' | 'review' | 'error'; prog: number; msg: string; img: string | null; rows: Row[]; file?: File }
 let SCAN: ScanState | null = null;
 let sv = 0; const subs = new Set<() => void>();
 const bump = () => { sv++; subs.forEach(f => f()); };
 const useScan = () => useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => sv);
-const toRows = (r: { term: string; tr: string; ex?: string }[]): Row[] => r.map(x => ({ on: !!(x.term && x.tr), term: x.term || '', tr: x.tr || '', ex: x.ex || '' }));
+/** Rows for the review list. Entries already in the book start unticked and are marked. */
+const toRows = (r: { term: string; tr: string; ex?: string }[]): Row[] => {
+  const have = new Set(items(book()).map(i => norm(i.term)));
+  return r.map(x => {
+    const dup = !!x.term && have.has(norm(x.term));
+    return { on: !!(x.term && x.tr) && !dup, term: x.term || '', tr: x.tr || '', ex: x.ex || '', dup };
+  });
+};
+/** Set by "Stattdessen Text einfügen"; the vocab page opens the paste form. */
+export let openPaste = false;
+export const takeOpenPaste = () => { const v = openPaste; openPaste = false; return v; };
 
 export function scanFromRows(rows: { term: string; tr: string; ex?: string }[], chap: string) {
   SCAN = { chap, state: 'review', prog: 1, msg: '', img: null, rows: toRows(rows) };
@@ -20,7 +30,7 @@ export function scanFromRows(rows: { term: string; tr: string; ex?: string }[], 
 }
 export async function scanFromFile(file: File, chap: string) {
   const b = book();
-  const me: ScanState = { chap, state: 'ocr', prog: 0, msg: 'Bild wird vorbereitet …', img: URL.createObjectURL(file), rows: [] };
+  const me: ScanState = { chap, state: 'ocr', prog: 0, msg: 'Bild wird vorbereitet …', img: URL.createObjectURL(file), rows: [], file };
   SCAN = me; bump(); nav('scan');
   try {
     const cv = await prepImage(file);
@@ -31,7 +41,8 @@ export async function scanFromFile(file: File, chap: string) {
     me.rows = toRows(parseOCR(lines)); me.state = 'review'; bump();
   } catch (e) {
     if (SCAN !== me) return;
-    me.state = 'error'; me.msg = (e as Error)?.message || 'Die Texterkennung ist fehlgeschlagen.'; bump();
+    console.warn('[scan]', e);
+    me.state = 'error'; bump();
   }
 }
 function cancel() { if (SCAN?.img) URL.revokeObjectURL(SCAN.img); SCAN = null; bump(); nav('words'); }
@@ -67,12 +78,16 @@ export function Scan() {
     {s.img && <img className="scanimg" src={s.img} alt="Foto der Vokabelseite" />}
     <p aria-live="polite">{s.msg}</p><div className="bar"><i style={{ width: Math.round(s.prog * 100) + '%' }} /></div>
   </section></>;
-  if (s.state === 'error') return <>{top}<section className="card"><h3>Das hat nicht geklappt</h3><p>{s.msg}</p>
-    <p className="note">Die Texterkennung lädt beim ersten Mal ihre Sprachdaten aus dem Internet. Prüfe die Verbindung und versuche es nochmal – oder füge die Vokabeln als Text ein.</p>
-    <div className="acts"><button className="btn ghost" onClick={cancel}>Zurück</button></div></section></>;
-  const n = s.rows.filter(r => r.on && r.term && r.tr).length;
+  if (s.state === 'error') return <>{top}<section className="card"><h3>Das hat nicht geklappt</h3>
+    <p>Die Texterkennung braucht beim ersten Mal Internet, um ihre Sprachdaten zu laden. Prüfe die Verbindung und versuche es nochmal – oder tippe bzw. füge die Vokabeln als Text ein.</p>
+    <div className="acts">
+      {s.file && <button className="btn" onClick={() => { const f = s.file!, ch = s.chap; if (s.img) URL.revokeObjectURL(s.img); void scanFromFile(f, ch); }}>Nochmal versuchen</button>}
+      <button className="btn ghost" onClick={() => { openPaste = true; cancel(); }}>Stattdessen Text einfügen</button>
+    </div></section></>;
+  const n = s.rows.filter(r => r.on && r.term && r.tr && !r.dup).length;
   const set = (i: number, k: 'term' | 'tr' | 'ex', v: string) => {
     const r = s.rows[i]; r[k] = v;
+    if (k === 'term') r.dup = items(b).some(x => norm(x.term) === norm(v));
     if (k !== 'ex' && r.term.trim() && r.tr.trim() && !r.touched) { r.on = true; r.touched = true; }
     bump();
   };
@@ -86,6 +101,9 @@ export function Scan() {
         <input type="text" value={r.term} lang={b.lang} aria-label={LANGN[b.lang] + ', Zeile ' + (i + 1)} onChange={e => set(i, 'term', e.target.value)} />
         <input type="text" value={r.tr} aria-label={'Deutsch, Zeile ' + (i + 1)} onChange={e => set(i, 'tr', e.target.value)} />
         <input type="text" className="exi" value={r.ex} placeholder="Beispielsatz (optional)" lang={b.lang} aria-label={'Beispielsatz, Zeile ' + (i + 1)} onChange={e => set(i, 'ex', e.target.value)} />
+        {r.dup ? <small className="why">schon im Buch – wird nicht nochmal übernommen</small>
+          : r.term.trim() && !r.tr.trim() ? <small className="why">Übersetzung fehlt</small>
+          : !r.term.trim() && r.tr.trim() ? <small className="why">Wort fehlt</small> : null}
       </div>)}</div>
       <button className="btn ghost" style={{ marginTop: 12 }} onClick={() => { s.rows.push({ on: false, term: '', tr: '', ex: '' }); bump(); }}>Zeile hinzufügen</button>
     </section>

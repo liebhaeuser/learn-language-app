@@ -34,7 +34,11 @@ function parseOCR(lines){
  return out.filter(e=>hasLetters(e.term)||hasLetters(e.tr)).map(({_y,...e})=>e)}
 /* eine Textzeile: Wort und Übersetzung durch Tab, „ - “, „ – “, „=“, „:“ oder mehrere Leerzeichen getrennt */
 function splitLine(line){const t=(line||'').trim();
- const m=t.split(/\t+| {2,}| [–—-] | ?= ?| ?: /);
+ let m=t.split(/\t+| {2,}| [–—-] | ?= ?/);
+ if(m.length<2)m=t.split(/ ?; ?/);
+ if(m.length<2)m=t.split(/ ?: /);
+ /* no separator: split before a German article ("the pencil der Bleistift") */
+ if(m.length<2){const g=t.match(/^(.+?)\s+((?:der|die|das|ein|eine)\s+\S.*)$/);if(g&&!/^(der|die|das|ein|eine)\s/i.test(t))m=[g[1],g[2]]}
  if(m.length>=3)return{term:cleanCell(m[0]),ex:cleanCell(m.slice(1,-1).join(' ')),tr:cleanCell(m[m.length-1])};
  if(m.length===2)return{term:cleanCell(m[0]),ex:'',tr:cleanCell(m[1])};
  return{term:cleanCell(t),ex:'',tr:''}}

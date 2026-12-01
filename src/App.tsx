@@ -57,7 +57,7 @@ export function App() {
     <div className={'toast' + (t ? ' on' : '')} role="status">{t && <><span>{t.text}</span>{t.act && <button className="tbtn" onClick={() => { toastSig.set(null); t.act!.fn(); }}>{t.act.label}</button>}</>}</div>
     {a && <div className="modal" onClick={e => { if (e.target === e.currentTarget) askSig.set(null); }}>
       <div className="card" role="dialog" aria-modal="true"><p>{a.text}</p>
-        <div className="acts"><button className="btn" autoFocus onClick={() => { askSig.set(null); a.fn(); }}>{a.yes}</button><button className="btn ghost" onClick={() => askSig.set(null)}>{a.no}</button></div>
+        <div className="acts"><button className={'btn' + (a.danger ? ' red' : '')} autoFocus={!a.danger} onClick={() => { askSig.set(null); a.fn(); }}>{a.yes}</button><button className="btn ghost" autoFocus={a.danger} onClick={() => askSig.set(null)}>{a.no}</button></div>
       </div></div>}
     <nav className="tabs" aria-label="Hauptmenü">
       {TABS.map(([v, label, Ico]) => <button key={v} data-tab={v} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}><Ico />{label}</button>)}

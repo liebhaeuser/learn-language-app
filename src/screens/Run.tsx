@@ -80,7 +80,7 @@ export function startReview(list: Item[]) {
   const b = book(), set = loadSet(b);
   const queue = shuffle(list).concat(shuffle(list));
   if (queue.length > 2 && queue[list.length - 1] === queue[list.length]) queue.push(queue.splice(list.length, 1)[0]);
-  R = { bookId: b.id, lang: b.lang, pool: list, all: items(b).filter(i => !i.optional), mode: 'mix', dir: set.dir, total: 0, end: 0, review: true, queue, qTotal: queue.length,
+  R = { bookId: b.id, lang: b.lang, pool: list, all: items(b).filter(i => !i.optional), mode: set.mode, dir: set.dir, total: 0, end: 0, review: true, queue, qTotal: queue.length,
     n: 0, ok: 0, streak: 0, best: 0, pts: 0, wrong: [], q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null };
   next(false); nav('run');
 }
@@ -101,9 +101,14 @@ function next(render = true) {
   let mode = R.mode as Mode;
   let dir = R.dir === 'mix' ? (Math.random() < 0.5 ? 'fd' : 'df') : R.dir;
   const mixm: QMode[] = noVoice(R.lang) ? ['flash', 'mc', 'type'] : ['flash', 'mc', 'type', 'listen'];
-  if (mode === 'mix') mode = it.kind === 'sentence' ? (Math.random() < 0.75 ? 'build' : 'flash') : mixm[rnd(mixm.length)];
+  if (mode === 'mix') {
+    const lv = it.level || 0;
+    if (it.kind === 'sentence') mode = lv >= 1 && Math.random() < 0.75 ? 'build' : 'flash';
+    else { const opts = lv >= 2 ? mixm : mixm.filter(m => m !== 'type'); mode = opts[rnd(opts.length)]; }
+  }
   if (mode === 'listen' && noVoice(R.lang)) mode = it.kind === 'sentence' ? 'build' : 'mc';
-  if (it.kind === 'sentence' && (mode === 'type' || mode === 'mc')) mode = 'build';
+  if (it.kind === 'sentence' && mode === 'mc') mode = 'build';
+  if (it.kind === 'word' && mode === 'build') mode = 'mc';
   if (mode === 'listen') dir = 'fd';
   if (mode === 'build') dir = 'df';
   const fwd = dir === 'fd', L = R.lang;
@@ -129,9 +134,11 @@ function next(render = true) {
   if (render) bump();
 }
 
+let levelBefore = 0;
 function answer(res: CheckResult) {
   if (!R || R.answered || !R.q) return;
   const q = R.q, it = q.it, ok = res !== 'no';
+  levelBefore = it.level || 0;
   R.answered = true; R.res = res; R.n++;
   if (ok) {
     R.ok++; R.streak++; R.best = Math.max(R.best, R.streak);
@@ -150,6 +157,18 @@ function answer(res: CheckResult) {
     const min = new Promise(r => setTimeout(r, q.mode === 'build' ? 1200 : 900));
     Promise.all([spoken, min]).then(() => setTimeout(() => { if (R && R.answered && R.q === q && !R.over) next(); }, 250));
   }
+}
+
+/** Typed answer was marked wrong but the learner knows it is right (synonym, other spelling). */
+function override() {
+  if (!R || !R.answered || R.res !== 'no' || !R.q) return;
+  const q = R.q, it = q.it;
+  R.res = 'almost'; R.ok++; R.streak = 1; R.best = Math.max(R.best, 1);
+  store.update(() => { it.level = Math.min(5, levelBefore + 1); });
+  const p = PTS[q.mode]; R.pts += p; addPoints(p);
+  R.wrong = R.wrong.filter(x => x !== it);
+  if (R.review) { const k = R.queue.lastIndexOf(it); if (k >= 0) { R.queue.splice(k, 1); R.qTotal--; } }
+  saveRun(); bump();
 }
 
 function finish(full: boolean) {
@@ -222,7 +241,7 @@ export function Run() {
 
   return <>
     <div className="runtop">
-      <button className="btn ghost" onClick={() => finish(false)}>Beenden</button>
+      <button className="btn ghost" onClick={() => (r.n > 0 ? confirmQuit() : finish(false))}>Beenden</button>
       <div className={'tbar' + (!r.review && left < 60000 ? ' late' : '')}><i style={{ width: barW + '%' }} /></div>
       <span id="tleft">{r.review ? rest + ' übrig' : r.over ? 'Zeit um' : fmt(left)}</span>
     </div>
@@ -270,7 +289,9 @@ export function Run() {
 
       <div id="fb" aria-live="polite">{r.answered && <div className={'fb ' + (ok ? 'ok' : 'no')}>
         <b>{ok ? (r.res === 'almost' ? 'Fast richtig!' : praise.current) : fNo ? 'Kein Problem – kommt bald nochmal.' : 'Nicht ganz.'}</b>
+        {q.mode === 'type' && typed.trim() && (!ok || r.res === 'almost') && <span>Deine Antwort: <em lang={q.ansL}>{typed.trim()}</em></span>}
         {((!ok && !fNo) || r.res === 'almost') && <span>Richtig ist: <strong lang={q.ansL}>{q.ans}</strong></span>}
+        {q.mode === 'type' && !ok && <button className="btn ghost sm" id="ovr" onClick={override}>Ich hatte recht</button>}
         {ok && r.streak % 5 === 0 && <span className="streak">+10 Serienbonus</span>}
         <button ref={nxRef} className="btn" id="nx" onClick={() => (isLast ? finish(true) : next())}>{isLast ? 'Ergebnis' : 'Weiter'}</button>
       </div>}</div>
@@ -288,12 +309,13 @@ export function Result() {
     <div className="stats"><div><b>{r.n}</b><span>Fragen</span></div><div><b>{pct}%</b><span>richtig</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
     {r.full && <p className="bonus">inklusive 20 Bonuspunkte für die ganze Timebox</p>}
     {r.best >= 5 && <p>Beste Serie: {r.best} richtig hintereinander</p>}
+    {r.n > 0 && <p className="verdict">{pct >= 90 ? 'Super – das sitzt!' : pct >= 70 ? 'Gut gemacht!' : pct >= 40 ? 'Guter Anfang – wiederhol die Fehler, dann sitzen sie.' : 'Dranbleiben – mit jeder Runde wird es leichter.'}</p>}
     {r.wrong.length ? <>
+      <div className="acts"><button className="btn" onClick={() => startReview(r.wrong)}>{r.wrong.length === 1 ? '1 Fehler' : r.wrong.length + ' Fehler'} wiederholen</button><button className="btn ghost" onClick={() => nav('home')}>Zur Übersicht</button></div>
       <h3>Nochmal üben</h3>
       <ul className="wl">{r.wrong.map(i => <li key={i.id}><span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span><span className="t" lang={r.lang}>{i.term}</span><span className="tr">{i.tr}</span><SpeakBtn t={i.term} l={r.lang} /><span /></li>)}</ul>
-      <div className="acts"><button className="btn" onClick={() => startReview(r.wrong)}>Fehler wiederholen</button><button className="btn ghost" onClick={() => nav('home')}>Zur Übersicht</button></div>
     </> : <>
-      <p>Keine Fehler – stark!</p>
+      <p>{r.n ? 'Keine Fehler – stark!' : 'Diesmal wurde keine Frage beantwortet.'}</p>
       <div className="acts"><button className="btn" onClick={() => startRun()}>Noch eine Runde</button><button className="btn ghost" onClick={() => nav('home')}>Zur Übersicht</button></div>
     </>}
   </section>;
