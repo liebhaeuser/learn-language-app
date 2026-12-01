@@ -25,7 +25,7 @@ docs/                   Plan und UX-Review
 
 ## Entwickeln
 
-Voraussetzung: Node.js 20+ und pnpm (`brew install pnpm` oder `corepack enable pnpm`)
+Voraussetzung: Node.js 20.19+ (empfohlen 22) und pnpm (`brew install pnpm` oder `corepack enable pnpm`)
 
 ```bash
 pnpm install
