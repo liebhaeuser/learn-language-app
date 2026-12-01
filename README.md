@@ -16,6 +16,7 @@ kleine 3D-Spiele (three.js) freigeschaltet werden.
 |---|---|
 | `demo/index.html` | Erste klickbare Demo als einzelne HTML-Datei (Lernmodi, Timebox, Punkte, Luftballon-Spiel) |
 | `docs/plan-v1.md` | Plan für Version 1: Funktionsumfang, Technik, Datenmodell, Etappen, Entscheidungen, offene Fragen |
+| `docs/ux-review-2026-12-01.md` | UX-Review der Demo: was umgesetzt wurde und was noch offen ist |
 
 ## Demo lokal ansehen
 
