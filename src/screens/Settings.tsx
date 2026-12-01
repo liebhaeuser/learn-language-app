@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LANGN, store, useData, type SpeakLang } from '../state';
 import { toast } from '../ui';
-import { autoVoice, installVoice, onSpeechChange, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
+import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
 
 const SAMPLE: Record<SpeakLang, string> = { fr: 'Bonjour ! Je m’appelle Léa.', en: 'Hello! Nice to meet you.', de: 'Hallo! Schön, dich kennenzulernen.' };
@@ -23,6 +23,7 @@ export function Settings() {
     });
   }, []);
 
+  const blocked = piperBlocker();
   const install = async (l: SpeakLang) => {
     setProg(p => ({ ...p, [l]: 0 }));
     try {
@@ -48,6 +49,7 @@ export function Settings() {
     <section className="card">
       <h3>Piper-Stimmen</h3>
       <p className="note" style={{ marginTop: 6 }}>Natürlich klingende Stimmen, die direkt auf dem Gerät laufen – auch ohne Internet. Die passende Stimme wird automatisch gewählt. Jede Stimme wird einmal heruntergeladen, am besten im WLAN.</p>
+      {blocked && <p className="warnbox" role="alert">{blocked}</p>}
       {LANGS.map(l => {
         const id = d.settings.voices[l], ready = piperReady(l), p = prog[l];
         const ws = wsVoice(l);
@@ -57,7 +59,7 @@ export function Settings() {
             <small>{ready ? <span className="ok">Geladen – funktioniert offline</span> : ws ? 'Bis dahin: Gerätestimme „' + ws.name + '“' : 'Noch keine Stimme auf dem Gerät'}</small></div>
           <div className="acts">
             {ready ? <button className="btn ghost" onClick={() => speak(SAMPLE[l], l)}>Anhören</button>
-              : <button className="btn" disabled={p !== undefined} onClick={() => install(l)}>{p !== undefined ? Math.round(p * 100) + ' %' : 'Laden' + (size[l] ? ' (ca. ' + size[l] + ' MB)' : '')}</button>}
+              : <button className="btn" disabled={p !== undefined || !!blocked} onClick={() => install(l)}>{p !== undefined ? Math.round(p * 100) + ' %' : 'Laden' + (size[l] ? ' (ca. ' + size[l] + ' MB)' : '')}</button>}
           </div>
           {p !== undefined && <div className="loader"><i style={{ width: Math.round(p * 100) + '%' }} /></div>}
         </div>;

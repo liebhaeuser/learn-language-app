@@ -7,7 +7,7 @@ import { store, type SpeakLang } from '../state';
 const WS_LANG: Record<SpeakLang, string> = { fr: 'fr-FR', en: 'en-GB', de: 'de-DE' };
 let wsVoices: SpeechSynthesisVoice[] = [];
 const listeners = new Set<() => void>();
-export const onSpeechChange = (f: () => void) => { listeners.add(f); return () => listeners.delete(f); };
+export const onSpeechChange = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 const changed = () => listeners.forEach(f => f());
 const nl = (s: string) => (s || '').toLowerCase().replace('_', '-');
 const ODD = /\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|fred|junior|kathy|ralph)\b/i;
@@ -59,8 +59,16 @@ export async function refreshReady() {
   try { const m = await piper(); const s: unknown = await m.stored(); ready.clear(); (Array.isArray(s) ? s : []).forEach((id: string) => ready.add(id)); } catch { /* egal */ }
   changed();
 }
+/** Warum Piper-Stimmen hier nicht geladen werden können (null = alles in Ordnung). */
+export function piperBlocker(): string | null {
+  if (!window.isSecureContext) return 'Stimmen lassen sich nur über eine sichere Verbindung (https://) laden. Öffne die App über die GitHub-Pages-Adresse oder starte am Mac „pnpm dev:https“.';
+  if (typeof WebAssembly === 'undefined') return 'WebAssembly ist in diesem Browser ausgeschaltet. In Vanadium: ⋮-Menü → Website-Einstellungen → „JavaScript JIT“ erlauben und die Seite neu laden.';
+  if (!navigator.storage?.getDirectory) return 'Dieser Browser unterstützt den nötigen Speicher für Stimmen (OPFS) nicht.';
+  return null;
+}
 /** Stimme automatisch wählen (falls noch keine gewählt) und herunterladen. */
 export async function installVoice(l: SpeakLang, onProgress: (f: number) => void): Promise<string> {
+  const why = piperBlocker(); if (why) throw new Error(why);
   let id = store.get().settings.voices[l];
   if (!id) { const a = await autoVoice(l); if (!a) throw new Error('Keine Stimme für diese Sprache gefunden.'); id = a.id; store.update(d => { d.settings.voices[l] = a.id; }); }
   const m = await piper();

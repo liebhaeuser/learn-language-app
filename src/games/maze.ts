@@ -50,7 +50,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
 
   function build() {
-    while (board.children.length) { const o = board.children[0] as import('three').Mesh; board.remove(o); if (o.geometry) o.geometry.dispose(); const mm = o.material as import('three').MeshBasicMaterial; if (mm && mm !== wallMat && mm !== floorMat && mm !== ballMat) { mm.map?.dispose(); mm.dispose(); } }
+    while (board.children.length) { const o = board.children[0] as import('three').Mesh; board.remove(o); if (o.geometry) o.geometry.dispose(); const mm = o.material as import('three').MeshBasicMaterial; const mt = mm as import('three').Material; if (mm && mt !== wallMat && mt !== floorMat && mt !== ballMat) { mm.map?.dispose(); mm.dispose(); } }
     walls = []; goals = []; lastSize = { w: st.vw, h: st.vh };
     const portrait = st.vw < st.vh, cols = portrait ? 5 : 7, rows = portrait ? 7 : 5;
     cs = Math.min((st.vw - 0.6) / cols, (st.vh - 2.2) / rows); br = cs * 0.2;

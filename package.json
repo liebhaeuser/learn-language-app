@@ -6,6 +6,7 @@
   "description": "Vokabel-Lern-App für 10–16-Jährige: Scannen, Lernen in Timeboxes, Sprachausgabe mit Piper, 3D-Spiele",
   "scripts": {
     "dev": "vite --host",
+    "dev:https": "HTTPS=1 vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit"

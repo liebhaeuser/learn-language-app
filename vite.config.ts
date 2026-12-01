@@ -1,6 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { existsSync, readFileSync } from 'node:fs';
+
+// „pnpm dev:https“: HTTPS mit dem Zertifikat aus .certs/ (wird von ./serve.sh --https erzeugt).
+// Nötig am Handy für Piper-Stimmen, Kamera, Gyro und Service Worker.
+const https = process.env.HTTPS === '1' && existsSync('.certs/cert.pem')
+  ? { cert: readFileSync('.certs/cert.pem'), key: readFileSync('.certs/key.pem') }
+  : undefined;
+if (process.env.HTTPS === '1' && !https) console.warn('Kein Zertifikat in .certs/ – einmal ./serve.sh --https starten (erzeugt es), dann erneut versuchen.');
 
 // Die App liegt auf GitHub Pages unter https://<name>.github.io/learn-language-app/
 // Für einen anderen Ort: BASE=/ npm run build
@@ -8,6 +16,8 @@ const base = process.env.BASE ?? '/learn-language-app/';
 
 export default defineConfig({
   base,
+  server: { https },
+  preview: { https },
   plugins: [
     react(),
     VitePWA({
