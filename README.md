@@ -25,19 +25,21 @@ docs/                   Plan und UX-Review
 
 ## Entwickeln
 
-Voraussetzung: Node.js 20+
+Voraussetzung: Node.js 20+ und pnpm (`brew install pnpm` oder `corepack enable pnpm`)
 
 ```bash
-npm install
-npm run dev        # startet Vite, auch im lokalen Netz erreichbar (--host)
-npm run typecheck  # TypeScript prüfen
-npm run build      # Produktions-Build nach dist/
-npm run preview    # Build lokal ansehen
+pnpm install
+pnpm dev           # startet Vite, auch im lokalen Netz erreichbar (--host)
+pnpm typecheck     # TypeScript prüfen
+pnpm build         # Produktions-Build nach dist/
+pnpm preview       # Build lokal ansehen
 ```
+
+Die `pnpm-lock.yaml` mit einchecken, damit GitHub dieselben Versionen baut.
 
 Hinweis zum Handy-Test: Service Worker, Kamera und Gyro-Sensor funktionieren nur
 über **HTTPS** (oder localhost). Für den Test im WLAN den Build über GitHub Pages
-verwenden. Alternativ `npm run dev -- --https` mit eigenem Zertifikat.
+verwenden. Alternativ `pnpm dev --https` mit eigenem Zertifikat.
 
 ## Deployment (GitHub Pages)
 
@@ -46,7 +48,7 @@ verwenden. Alternativ `npm run dev -- --https` mit eigenem Zertifikat.
 3. App: `https://liebhaeuser.github.io/learn-language-app/`
    Demo: `https://liebhaeuser.github.io/learn-language-app/demo/`
 
-Für einen anderen Pfad: `BASE=/ npm run build`.
+Für einen anderen Pfad: `BASE=/ pnpm build`.
 
 ## Sprachausgabe (Piper)
 
