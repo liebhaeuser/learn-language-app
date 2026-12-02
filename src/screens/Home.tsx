@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { addDays, book, doneToday, GAMES, goalOf, hardItems, items, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
+import { addDays, book, doneToday, GAMES, goalMet, goalOf, hardItems, items, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav } from '../ui';
-import { VERSION } from '../changelog';
+import { CHANGELOG, VERSION } from '../changelog';
 import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
 import { hasVoice, onSpeechChange, piperReady, wsKnown } from '../lib/speech';
 import * as I from '../icons';
@@ -10,8 +10,9 @@ export function Home() {
   const d = useData();
   const b = book();
   const all = items(b), tp = prog(all), set = loadSet(b), hard = hardItems(b), spell = spellItems(b);
-  const { due, fresh } = todayList(b), nToday = due.length + fresh.length;
+  const { due, fresh, dueTotal } = todayList(b), nToday = due.length + fresh.length;
   const gd = doneToday(), goal = goalOf(), sd = streakDays(), nd = nextDue(b), lrs = d.settings.lrs.on;
+  const met = goalMet(), practised = all.filter(i => (i.level || 0) >= 1).length, calm = lrs && d.settings.lrs.noPercent;
   const [, force] = useState(0);
   useEffect(() => onSpeechChange(() => force(x => x + 1)), []);
   useEffect(() => { document.querySelector('.books .seg[aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [b.id]);
@@ -23,27 +24,30 @@ export function Home() {
       <button key={x.id} className="seg" aria-pressed={x.id === b.id} onClick={() => store.update(dd => { dd.bookId = x.id; })}>
         <span>{x.title}</span><small>{LANGN[x.lang]}</small></button>)}
       <button className="seg more" onClick={() => go('books')} aria-label="Bücher verwalten"><I.Books /><small>{d.books.length > 2 ? 'Alle' : 'Bücher'}</small></button></div>
+    {all.length > 0 && <section className="card today" id="today">
+      <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
+      {nToday > 0 ? <>
+        <p className="note" style={{ margin: '4px 0 4px' }}>{[due.length ? (dueTotal > due.length ? due.length + ' von ' + dueTotal + ' Wörtern' : due.length + (due.length === 1 ? ' Wort' : ' Wörter')) + ' zum Wiederholen' : '', fresh.length ? fresh.length + ' neue' : ''].filter(Boolean).join(' und ')}. Das dauert nur ein paar Minuten.</p>
+        <p className="note small" style={{ margin: '0 0 10px' }}>Neue Wörter schaust du dir erst an. Die anderen kennst du schon, sie werden wiederholt, damit du sie nicht vergisst.</p>
+        <button className="btn" id="todaybtn" onClick={startToday}>Los – {nToday} {nToday === 1 ? 'Wort' : 'Wörter'}</button>
+      </> : <p className="note" style={{ margin: '4px 0 10px' }}>Für heute ist alles wiederholt. Gut gemacht!{nd ? ' Die nächsten Wörter sind ' + (nd === addDays(today(), 1) ? 'morgen' : 'am ' + nd.split('-').reverse().slice(0, 2).join('.') + '.') + ' dran.' : ''}</p>}
+      <div className="goal" role="img" aria-label={lrs ? 'Heute geübt: ' + gd + ' Wörter' : 'Tagesziel: ' + Math.min(gd, goal) + ' von ' + goal + ' Wörtern'}>
+        {!lrs && <div className="bar"><i style={{ width: (met ? 100 : Math.min(100, gd / goal * 100)) + '%' }} /></div>}
+        <small>{lrs ? 'Heute geübt: ' + gd + (gd === 1 ? ' Wort' : ' Wörter') : met ? 'Tagesziel geschafft!' : 'Tagesziel: ' + gd + ' von ' + goal + ' Wörtern'}</small>
+      </div>
+    </section>}
     <section className="hero">
       <div>
         <h1>{b.title}</h1>
         <p>{all.length} Einträge in {b.chapters.length} Kapiteln</p>
         <div className="acts"><button className="btn big" onClick={() => startRun()}>Weiterlernen</button><button className="btn alt" onClick={() => go('setup')}>Anpassen</button></div>
-        <p className="sub">{set.min ? set.min + ' Min.' : '20 Fragen'} · {MODES[set.mode]} · {!all.length ? 'noch keine Vokabeln' : set.all !== false ? 'alle Kapitel' : set.ch.length + ' Kapitel'}</p>
+        <p className="sub">Frei üben: {set.min ? set.min + ' Min.' : '20 Fragen'} · {MODES[set.mode]} · {!all.length ? 'noch keine Vokabeln' : set.all !== false ? 'alle Kapitel' : set.ch.length + ' Kapitel'}</p>
       </div>
-      <div className="ring" style={{ ['--p' as string]: tp }} aria-label={tp + ' Prozent gelernt'}><b>{tp}%<small>gelernt</small></b></div>
+      {lrs && d.settings.lrs.noPercent
+        ? <div className="ring" style={{ ['--p' as string]: tp }} aria-label={practised + ' Wörter geübt'}><b>{practised}<small>Wörter geübt</small></b></div>
+        : <div className="ring" style={{ ['--p' as string]: tp }} aria-label={tp + ' Prozent gelernt'}><b>{tp}%<small>gelernt</small></b></div>}
     </section>
-    {d.seen !== VERSION && <section className="card newv" id="newv"><div><b>Neu in Version {VERSION}</b><small>Heute dran, Tagesziel, mehr Lesehilfen</small></div><button className="btn sm" onClick={() => go('news')}>Ansehen</button></section>}
-    {all.length > 0 && <section className="card today" id="today">
-      <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
-      {nToday > 0 ? <>
-        <p className="note" style={{ margin: '4px 0 10px' }}>{[due.length ? due.length + (due.length === 1 ? ' Wort' : ' Wörter') + ' zum Wiederholen' : '', fresh.length ? fresh.length + ' neue' : ''].filter(Boolean).join(' und ')}. Das dauert nur ein paar Minuten.</p>
-        <button className="btn" id="todaybtn" onClick={startToday}>Los – {nToday} {nToday === 1 ? 'Wort' : 'Wörter'}</button>
-      </> : <p className="note" style={{ margin: '4px 0 10px' }}>Für heute ist alles wiederholt. Gut gemacht!{nd ? ' Die nächsten Wörter sind ' + (nd === addDays(today(), 1) ? 'morgen' : 'am ' + nd.split('-').reverse().slice(0, 2).join('.') + '.') + ' dran.' : ''}</p>}
-      <div className="goal" role="img" aria-label={lrs ? 'Heute geübt: ' + gd + ' Wörter' : 'Tagesziel: ' + Math.min(gd, goal) + ' von ' + goal + ' Wörtern'}>
-        {!lrs && <div className="bar"><i style={{ width: Math.min(100, gd / goal * 100) + '%' }} /></div>}
-        <small>{lrs ? 'Heute geübt: ' + gd + (gd === 1 ? ' Wort' : ' Wörter') : gd >= goal ? 'Tagesziel geschafft!' : 'Tagesziel: ' + gd + ' von ' + goal + ' Wörtern'}</small>
-      </div>
-    </section>}
+    {d.seen !== VERSION && <section className="card newv" id="newv"><div><b>Neu in Version {VERSION}</b><small>{CHANGELOG[0].title}</small></div><button className="btn sm" onClick={() => go('news')}>Ansehen</button></section>}
     {spell.length > 0 && <section className="card spellc" id="spellcard">
       <h3>Schreibweise üben</h3>
       <p className="note" style={{ margin: '4px 0 10px' }}>Bei diesen Wörtern kennst du die Bedeutung, nur beim Schreiben rutscht noch ein Buchstabe. Ansehen, anhören, abdecken, schreiben.</p>
@@ -64,7 +68,7 @@ export function Home() {
       return <button key={c.id} className="ch" onClick={() => c.items.length ? startRun(c.items.slice()) : nav('words')}>
         <div className="chh"><b>{c.title}</b><span>{c.items.length}</span></div>
         <div className="bar"><i style={{ width: p + '%' }} /></div>
-        <small>{c.items.length ? p + '% gelernt · antippen zum Üben' : 'noch leer – Vokabeln hinzufügen'}</small>
+        <small>{c.items.length ? (calm ? c.items.filter(i => (i.level || 0) >= 1).length + ' von ' + c.items.length + ' geübt' : p + '% gelernt') + ' · antippen zum Üben' : 'noch leer – Vokabeln hinzufügen'}</small>
       </button>;
     })}</div>
     <div className="row2">

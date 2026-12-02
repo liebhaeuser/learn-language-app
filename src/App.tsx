@@ -30,6 +30,8 @@ export function App() {
   useEffect(() => { if (!a) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') askSig.set(null); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [a]);
   const lrsRead = d.settings.lrs.on && d.settings.lrs.readable;
   useEffect(() => { document.body.classList.toggle('lrs-read', lrsRead); }, [lrsRead]);
+  const calm = d.settings.lrs.on && d.settings.lrs.noPercent;
+  useEffect(() => { document.body.classList.toggle('lrs-calm', calm); }, [calm]);
   useEffect(() => {
     if (!plus) return;
     setPlusList(l => [...l, plus]);

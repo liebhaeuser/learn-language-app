@@ -279,3 +279,10 @@ mark.diff{background:color-mix(in srgb,#ffb703 38%,transparent);color:inherit;bo
 .card.news ul{margin:0;padding-left:20px}.card.news li{margin:6px 0}
 .updbar{position:fixed;left:12px;right:12px;top:64px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:16px;background:var(--fill);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .updbar .btn{background:#fff;color:var(--fill)}
+/* calm mode (LRS without percent): no floating points; toasts at the top while learning so they never cover the feedback */
+body.lrs-calm .plus{display:none}
+body[data-view=run] .toast{top:64px;bottom:auto;transform:translateY(-16px)}
+body[data-view=run] .toast.on{transform:translateY(0)}
+.mode{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn.sm,.brand{min-height:44px}
+.memo b{font-weight:700}.memo{font-size:1em;margin-top:6px}

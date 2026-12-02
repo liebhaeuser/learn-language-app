@@ -3,6 +3,16 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.1', date: '2026-12-02', title: 'Abwechslungsreicheres Lob, ruhigere Startseite', items: [
+    'Das Lob wechselt jetzt: Es passt zur Situation (Wort früher falsch, Serie, fast richtig) und wiederholt sich nicht direkt. Meist reicht ein schlichtes „Richtig.“.',
+    'Die Startseite zeigt „Heute dran“ ganz oben. Neue Wörter werden erklärt, und beim ersten Ansehen heißt es „Kannte ich schon“ / „Noch nicht“, ohne dass das als Fehler zählt.',
+    'Ruhiger Modus (Leichter lesen & schreiben): keine Punktezeile, keine Serien-Meldungen, keine Prozent, Hinweise verdecken nichts mehr.',
+    'Die markierte Stelle im Lösungswort gibt es jetzt auch bei Sätzen, und Merkhilfen auch bei „Fast richtig“.',
+    'Wenn eine neue Version der App bereitsteht, erscheint ein Hinweis „Aktualisieren“.',
+    '„Fast richtig“ hebt ein Wort nicht mehr eine Stufe höher. Neue Wörter pro Tag zählen für jedes Buch einzeln, und das Tagesziel gilt auch als erreicht, wenn alles Fällige geübt ist.',
+    'Fairere Punkte: Pro Tag gibt es höchstens 450 Lernpunkte und zwei Zeitbonus-Runden. Einträge, bei denen Wort und Übersetzung fast gleich sind, geben keine Punkte.',
+    'Behoben: Ein Absturz beim Neuladen direkt nach der letzten Antwort einer Wiederholung.'
+  ] },
   { v: '0.3.0', date: '2026-12-02', title: 'Heute dran, Tagesziel und mehr Lesehilfen', items: [
     'Neu auf der Startseite: „Heute dran“ zeigt, welche Wörter du jetzt wiederholen solltest, und ein paar neue dazu. Gewusste Wörter kommen später wieder, schwierige schon morgen.',
     'Tagesziel (5, 10 oder 20 Wörter, in den Einstellungen) und eine Serie, die dich ohne Druck begleitet.',

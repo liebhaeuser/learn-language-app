@@ -146,7 +146,49 @@ export function checkLenient(input: string, ans: string, lang: string, others: s
 /** Shows where a typed answer differs from the solution: segments of the solution, bad = letter missing or wrong.
     Returns null if there is nothing to mark or the answers are too different to be a slip. Hint = memory aid for
     typical mix-ups (b/d, p/q, m/n, ie/ei). */
-export function markDiff(typed: string, ans: string): { segs: { t: string; bad: boolean }[]; hint?: string } | null {
+type Marks = { segs: { t: string; bad: boolean }[]; hint?: string };
+export function markDiff(typed: string, ans: string): Marks | null {
+  if (check(typed, ans) === 'ok') return null;   // accepted spelling (ss for ß, other alternative ...): nothing to mark
+  const alts = ans.split(/\s*[,;/]\s*/).filter(Boolean);
+  if (alts.length > 1) {   // alternatives: compare with the closest one
+    const x = typed.trim().toLowerCase();
+    ans = alts.reduce((best, a) => (dlev(a.toLowerCase(), x) < dlev(best.toLowerCase(), x) ? a : best));
+  }
+  const aw = ans.trim().split(/\s+/), tw = typed.trim().split(/\s+/);
+  return aw.length >= 3 && ans.length > 12 ? markWords(tw, aw) : markChars(typed, ans);
+}
+/** Sentences: align word by word. Equal words stay plain, near misses are marked letter by letter, other words as a whole. */
+function markWords(tw: string[], aw: string[]): Marks | null {
+  const lo = (x: string) => x.toLowerCase().replace(/[.,!?;:]+$/, '');
+  const close = (x: string, y: string) => dlev(lo(x), lo(y)) <= Math.max(1, Math.floor(y.length / 4));
+  const n = aw.length, m = tw.length;
+  const cost = (i: number, j: number) => lo(aw[i]) === lo(tw[j]) ? 0 : close(tw[j], aw[i]) ? 0.6 : 1;
+  const d: number[][] = Array.from({ length: n + 1 }, (_, i) => [i, ...Array(m).fill(0)]);
+  for (let j = 1; j <= m; j++) d[0][j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost(i - 1, j - 1));
+  const match: (number | null)[] = Array(n).fill(null);
+  let i = n, j = m;
+  while (i > 0 && j > 0) {
+    if (Math.abs(d[i][j] - (d[i - 1][j - 1] + cost(i - 1, j - 1))) < 1e-9) { match[i - 1] = j - 1; i--; j--; }
+    else if (Math.abs(d[i][j] - (d[i - 1][j] + 1)) < 1e-9) i--;
+    else j--;
+  }
+  const segs: { t: string; bad: boolean }[] = [];
+  let hint: string | undefined, bad = 0;
+  const push = (t: string, b: boolean) => { const l = segs[segs.length - 1]; if (l && l.bad === b) l.t += t; else segs.push({ t, bad: b }); };
+  aw.forEach((w, k) => {
+    if (k) push(' ', false);
+    const mj = match[k];
+    if (mj !== null && lo(tw[mj]) === lo(w)) { push(w, false); return; }
+    bad++;
+    const core = w.replace(/[.,!?;:]+$/, ''), tail = w.slice(core.length);
+    const c = mj !== null && close(tw[mj], w) ? markChars(lo(tw[mj]), core) : null;
+    if (c) { c.segs.forEach(g => push(g.t, g.bad)); push(tail, false); hint = hint || c.hint; } else { push(core, true); push(tail, false); }
+  });
+  if (!bad || bad > Math.ceil(n / 2)) return null;
+  return { segs, hint };
+}
+function markChars(typed: string, ans: string): Marks | null {
   const a = [...ans], b = [...typed.trim().toLowerCase()], al = a.map(c => c.toLowerCase());
   const n = a.length, m = b.length;
   if (!m || n > 40 || dlev(al.join(''), b.join('')) > Math.max(2, Math.floor(n / 2))) return null;

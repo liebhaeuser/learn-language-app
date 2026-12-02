@@ -28,13 +28,13 @@ export interface Data {
   settings: Settings; sets: Record<string, LearnSet>; games: Record<string, { best: number; plays: number }>;
   gameDay?: { d: string; n: number };
   /** per day: learning points, points from self-rated cards, streak bonuses */
-  learnDay?: { d: string; n: number; flash: number; bonus: number };
+  learnDay?: { d: string; n: number; flash: number; bonus: number; /** time-box bonuses given today */ tb?: number };
   /** first-start questions answered (book, reading help) */
   onboarded?: boolean;
   /** days in a row with the daily goal reached (last = most recent such day); no points, no penalty */
   streak?: { last: string; n: number };
   /** how many new words were started today (limits the new words offered by "Heute dran") */
-  newDay?: { d: string; n: number };
+  newDay?: { d: string; n: Record<string, number> };
   /** version whose "Was ist neu?" page was last opened (new installs start at the current version) */
   seen?: string;
 }
@@ -50,6 +50,8 @@ export const MAXLEVEL: Record<Exclude<Mode, 'mix'>, number> = { flash: 2, mc: 3,
 export const GAME_PTS_PER_DAY = 30;
 /** Learning points per day at full value; beyond that half (learning in small portions is better). */
 export const LEARN_PTS_FULL = 300;
+/** Beyond this many learning points a day nothing more is paid out; time-box bonuses at most TB_PER_DAY a day. */
+export const LEARN_PTS_MAX = 450, TB_PER_DAY = 2;
 /** Per day: points from self-rated cards, number of streak bonuses. */
 export const FLASH_PTS_PER_DAY = 30, BONUS_PER_DAY = 6;
 /** Local date as YYYY-MM-DD. */
@@ -128,22 +130,30 @@ export function storeSet(bookId: string, s: LearnSet) { store.update(d => { d.se
 const practicable = (b: Book) => items(b).filter(i => !i.optional);
 /** Words that should be repeated today: due date reached, or learned before due dates existed. Most overdue and lowest level first. */
 export const dueItems = (b: Book) => practicable(b)
-  .filter(i => i.due ? i.due <= today() : (i.level || 0) > 0)
+  .filter(i => i.due ? i.due <= today() : (i.level || 0) > 0 || (i.miss || 0) > 0)
   .sort((x, y) => (x.due || '0000').localeCompare(y.due || '0000') || (x.level || 0) - (y.level || 0));
 /** A word that was never practised yet. */
 export const isNew = (i: Item) => !i.due && !(i.level || 0) && !i.miss && !i.hits && !i.up;
 /** Words never practised yet, in book order. */
 export const newItems = (b: Book) => practicable(b).filter(isNew);
-export const newToday = () => (data.newDay && data.newDay.d === today() ? data.newDay.n : 0);
-export const noteNew = () => store.update(d => { const t = today(); d.newDay = { d: t, n: (d.newDay && d.newDay.d === t ? d.newDay.n : 0) + 1 }; });
+/** New words started today, per book (every book has its own daily allowance). */
+export const newToday = (bookId: string) => (data.newDay && data.newDay.d === today() ? data.newDay.n[bookId] || 0 : 0);
+export const noteNew = (bookId: string) => store.update(d => { const t = today(), n = d.newDay && d.newDay.d === t ? d.newDay.n : {}; d.newDay = { d: t, n: { ...n, [bookId]: (n[bookId] || 0) + 1 } }; });
 /** What "Heute dran" practises: up to DUE_MAX due words plus up to NEW_PER_DAY new ones (fewer new ones if many are due). */
-export function todayList(b: Book): { due: Item[]; fresh: Item[] } {
-  const due = dueItems(b).slice(0, DUE_MAX);
-  const quota = Math.max(0, NEW_PER_DAY - newToday());
+export function todayList(b: Book): { due: Item[]; fresh: Item[]; dueTotal: number } {
+  const all = dueItems(b), due = all.slice(0, DUE_MAX);
+  const quota = Math.max(0, NEW_PER_DAY - newToday(b.id));
   const fresh = newItems(b).slice(0, due.length >= DUE_MAX ? Math.min(2, quota) : quota);
-  return { due, fresh };
+  return { due, fresh, dueTotal: all.length };
 }
 export const goalOf = () => data.settings.goal || GOAL_DEFAULT;
+/** Goal reached: enough words today, or everything that was due and new today is done (at least 5 words) - the plan can run out of words. */
+export const goalMet = () => {
+  const n = doneToday(), g = goalOf();
+  if (n >= g) return true;
+  const l = todayList(book());
+  return n >= Math.min(5, g) && !l.due.length && !l.fresh.length;
+};
 /** Distinct words answered correctly today, across all books. */
 export const doneToday = () => { const t = today(); return data.books.reduce((n, b) => n + items(b).filter(i => i.day === t && (i.hits || 0) > 0).length, 0); };
 /** Days in a row with the goal reached, for display (0 when the chain is broken; nothing is shown then). */
@@ -151,7 +161,7 @@ export const streakDays = () => { const s = data.streak, t = today(); return s &
 /** Call after a correct answer; returns true the moment today's goal is reached for the first time. */
 export function noteGoal(): boolean {
   const t = today();
-  if (data.streak?.last === t || doneToday() < goalOf()) return false;
+  if (data.streak?.last === t || !goalMet()) return false;
   store.update(d => { d.streak = { last: t, n: d.streak && d.streak.last === addDays(t, -1) ? d.streak.n + 1 : 1 }; });
   return true;
 }

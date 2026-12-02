@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { addDays, BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, loadSet, lrsOn, MAXLEVEL, MODES, noteGoal, noteNew, PTS, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang } from '../state';
+import { addDays, BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteGoal, noteNew, PTS, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang } from '../state';
 import { addPoints, ask, nav, setGuard, toast } from '../ui';
-import { check, checkLenient, markDiff, norm, rnd, shuffle, tokens, type CheckResult } from '../lib/text';
+import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
+import { check, checkLenient, deacc, markDiff, norm, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
 import { getLastSaid, noVoice, speak } from '../lib/speech';
 import * as I from '../icons';
 
@@ -19,7 +20,7 @@ interface RunState {
   /** per round: points from self-rated cards, streak bonuses given, checked (non-card) answers */
   flashPts?: number; bonusN?: number; cn?: number;
 }
-interface ResultState { n: number; ok: number; pts: number; best: number; wrong: Item[]; full: boolean; review: boolean; done: boolean; lang: Lang; kind?: 'due' | 'spell' }
+interface ResultState { limit?: boolean; n: number; ok: number; pts: number; best: number; wrong: Item[]; full: boolean; review: boolean; done: boolean; lang: Lang; kind?: 'due' | 'spell' }
 
 let R: RunState | null = null;
 let RES: ResultState | null = null;
@@ -37,13 +38,16 @@ function saveRun() {
     localStorage.setItem(RKEY, JSON.stringify({
       bookId: R.bookId, pool: R.pool.map(i => i.id), mode: R.mode, dir: R.dir, total: R.total, end: R.end, review: R.review,
       queue: R.queue.map(i => i.id), qTotal: R.qTotal, n: R.n, ok: R.ok, streak: R.streak, best: R.best, pts: R.pts,
-      wrong: R.wrong.map(i => i.id), answered: R.answered, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null,
-      q: q ? { id: q.it.id, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool } : null
+      wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null,
+      q: q ? { id: q.it.id, neu: q.neu, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool } : null
     }));
   } catch { /* privat-Modus o. Ä. */ }
 }
 const clearRun = () => { try { localStorage.removeItem(RKEY); } catch { /* egal */ } };
 export function resumeRun(): boolean {
+  try { return resumeRun2(); } catch { clearRun(); R = null; return false; }   // a broken saved run must never block the app
+}
+function resumeRun2(): boolean {
   let d: any = null;
   try { d = JSON.parse(localStorage.getItem(RKEY) || 'null'); } catch { d = null; }
   if (!d || !d.pool) return false;
@@ -58,6 +62,9 @@ export function resumeRun(): boolean {
     queue: get(d.queue), qTotal: d.qTotal || 0, n: d.n || 0, ok: d.ok || 0, streak: d.streak || 0, best: d.best || 0, pts: d.pts || 0, wrong: get(d.wrong),
     q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null, kind: d.kind, limit: d.limit };
   if (d.left != null) { R.paused = Date.now(); R.end = R.paused + d.left; }
+  if (R.limit && R.n >= R.limit) R.over = true;
+  // the last question was already answered when the app closed: show the result instead of asking again
+  if (d.answered && (R.over || (R.review && !R.queue.length))) { finish(true); return false; }
   const it = d.q && !d.answered && byId.get(d.q.id);
   if (it) { R.q = { ...d.q, it }; R.prev = it; } else next(false);
   return true;
@@ -112,7 +119,7 @@ function pick(pool: Item[], avoid: Item | null): Item {
 
 function next(render = true) {
   if (!R) return;
-  if (R.over || (R.review && !R.queue.length && R.q)) { finish(true); return; }
+  if (R.over || (R.review && !R.queue.length && (R.q || R.n > 0))) { finish(true); return; }
   const it = R.review ? R.queue.shift()! : pick(R.pool, R.prev);
   R.prev = it;
   let mode = R.mode as Mode;
@@ -157,7 +164,7 @@ function next(render = true) {
   if (render) bump();
 }
 
-let levelBefore = 0, dueBefore: string | undefined, bonus = false, overridden = false;
+let levelBefore = 0, upBefore: string | undefined, dueBefore: string | undefined, bonus = false, overridden = false, praiseTxt = '';
 /* LRS mode: the typed answer had the right meaning but a spelling slip / the wrong article */
 let spelling = false, articleHint = false;
 function submitTyped(typed: string) {
@@ -180,8 +187,8 @@ function trackSpelling(it: Item, slip: boolean) {
 function answer(res: CheckResult) {
   if (!R || R.answered || !R.q) return;
   const q = R.q, it = q.it, ok = res !== 'no';
-  levelBefore = it.level || 0; dueBefore = it.due; bonus = false; overridden = false;
-  if (isNew(it) && R.kind !== 'spell') noteNew();
+  levelBefore = it.level || 0; dueBefore = it.due; upBefore = it.up; bonus = false; overridden = false;
+  if (isNew(it) && R.kind !== 'spell') noteNew(R.bookId);
   R.answered = true; R.res = res; R.n++;
   if (R.limit && R.n >= R.limit) R.over = true;
   if (R.kind === 'spell') {
@@ -201,11 +208,13 @@ function answer(res: CheckResult) {
     // (cards up to 2, multiple choice up to 3, typing/sentences/listening up to 5).
     const t = today(), hits = it.day === t ? (it.hits || 0) + 1 : 1;
     store.update(() => {
-      const up = it.up !== t && (it.level || 0) < MAXLEVEL[q.mode];
+      // "almost" keeps the level (only a clean answer moves a word up)
+      const up = res === 'ok' && it.up !== t && (it.level || 0) < MAXLEVEL[q.mode];
       if (up) { it.level = (it.level || 0) + 1; it.up = t; }
       it.day = t; it.hits = hits;
       // spaced repetition: next date by the new level; a word answered again before it is due keeps its date unless it moved up
-      if (up || !it.due || it.due <= t) it.due = addDays(t, INTERVAL[Math.min(5, it.level || 0)]);
+      if (res === 'almost') it.due = addDays(t, 1);
+      else if (up || !it.due || it.due <= t) it.due = addDays(t, INTERVAL[Math.min(5, it.level || 0)]);
     });
     // Points: half for "almost", for the same word from the 3rd time today and for mastered words;
     // self-rated cards at most 15 per round; streak bonus at most 3 times per round.
@@ -213,22 +222,24 @@ function answer(res: CheckResult) {
     let p = res === 'ok' ? PTS[q.mode] : Math.ceil(PTS[q.mode] / 2);
     if (hits >= 3) p = Math.ceil(p / 2);
     if (levelBefore >= 5) p = Math.ceil(p / 2);
-    if (ld.n >= LEARN_PTS_FULL) p = Math.ceil(p / 2);
-    // entries where word and translation are the same (or a single character) give nothing ("a = a")
-    if (norm(it.term) === norm(it.tr) || norm(it.term).replace(/\s/g, '').length < 2) p = 0;
+    if (ld.n >= LEARN_PTS_MAX) p = 0; else if (ld.n >= LEARN_PTS_FULL) p = Math.ceil(p / 2);
+    // entries where word and translation are the same (also apart from accents, brackets, alternatives) or a single character give nothing
+    if (trivial(it)) p = 0;
     if (q.mode === 'flash') { p = Math.min(p, Math.max(0, 15 - (R.flashPts || 0)), Math.max(0, FLASH_PTS_PER_DAY - ld.flash)); R.flashPts = (R.flashPts || 0) + p; ld.flash += p; }
     if (p > 0 && counts && R.streak % 5 === 0 && (R.bonusN || 0) < 3 && ld.bonus < BONUS_PER_DAY) { p += 10; bonus = true; R.bonusN = (R.bonusN || 0) + 1; ld.bonus++; }
     ld.n += p;
     store.update(d => { d.learnDay = ld; });
     R.pts += p; addPoints(p);
     if (res === 'almost' && !R.wrong.includes(it)) R.wrong.push(it);
-    if (noteGoal()) toast('Tagesziel geschafft – super!', 3500);
+    if (noteGoal()) toast(pickText('goal', GOAL), 3500);
   } else {
     R.streak = 0;
-    store.update(() => { it.level = Math.max(0, (it.level || 0) - 1); it.miss = (it.miss || 0) + 1; it.due = addDays(today(), 1); });
-    if (!R.wrong.includes(it)) R.wrong.push(it);
+    // a new word that is "not yet known" is no mistake; after a wrong answer the word can't be healed again today (up = today)
+    store.update(() => { it.level = Math.max(0, (it.level || 0) - 1); if (!q.neu) it.miss = (it.miss || 0) + 1; it.due = addDays(today(), 1); it.up = today(); });
+    if (!q.neu && !R.wrong.includes(it)) R.wrong.push(it);
     if (R.review) { R.queue.push(it); R.qTotal++; }
   }
+  praiseTxt = praiseFor({ res, lrs: store.get().settings.lrs.on, streak: ok && res === 'ok' && q.mode !== 'flash' ? R.streak : 0, miss: it.miss || 0, level: levelBefore });
   saveRun(); bump();
   const readAll = lrsOn('readAll');
   const spoken = store.get().settings.auto || readAll ? speak(it.term, R.lang, { slow: readAll }) : Promise.resolve();
@@ -238,13 +249,20 @@ function answer(res: CheckResult) {
   }
 }
 
+/** "a = a", "cafe = café", "dogg = dogg (x)", or a one-letter side: copying such an entry proves nothing. */
+const trivial = (it: Item) => {
+  const x = deacc(norm(it.term)), y = deacc(norm(it.tr));
+  return x === y || x.replace(/\s/g, '').length < 2 || y.replace(/\s/g, '').length < 2
+    || variants(it.tr).some(v => deacc(v) === x) || variants(it.term).some(v => deacc(v) === y);
+};
+
 /** Typed answer was marked wrong but the learner knows it is right (synonym, other spelling).
     Undoes the penalty and the mistake, but gives no points (otherwise "x" + override farms points). */
 function override() {
   if (!R || !R.answered || R.res !== 'no' || !R.q || overridden || R.kind === 'spell') return;
   const it = R.q.it;
   overridden = true; R.ok++;
-  store.update(() => { it.level = levelBefore; it.due = dueBefore; it.miss = Math.max(0, (it.miss || 0) - 1); });
+  store.update(() => { it.level = levelBefore; it.due = dueBefore; it.up = upBefore; it.miss = Math.max(0, (it.miss || 0) - 1); });
   R.wrong = R.wrong.filter(x => x !== it);
   if (R.review) { const k = R.queue.lastIndexOf(it); if (k >= 0) { R.queue.splice(k, 1); R.qTotal--; } }
   saveRun(); bump();
@@ -258,9 +276,10 @@ function finish(full: boolean) {
   const mins = Math.round(R.total / 60000);
   const checked = R.cn || 0;   // self-rated cards don't count for the bonus
   const need = R.limit ? Math.ceil(R.limit * 0.75) : lrsOn('hideTimer') ? Math.max(4, mins * 2) : Math.max(3, mins * 3);
-  const earned = full && !rv2 && checked >= need;
-  if (earned) { R.pts += 20; addPoints(20); }
-  RES = { n: R.n, ok: R.ok, pts: R.pts, best: R.best, wrong: R.wrong.slice(), full: earned, review: rv2, done: full, lang: R.lang, kind: R.kind };
+  const t = today(), ld0 = store.get().learnDay, ld = ld0 && ld0.d === t ? { ...ld0 } : { d: t, n: 0, flash: 0, bonus: 0 };
+  const earned = full && !rv2 && checked >= need && (ld.tb || 0) < TB_PER_DAY && ld.n < LEARN_PTS_MAX;   // at most two bonuses a day
+  if (earned) { ld.tb = (ld.tb || 0) + 1; ld.n += 20; store.update(d => { d.learnDay = ld; }); R.pts += 20; addPoints(20); }
+  RES = { n: R.n, ok: R.ok, pts: R.pts, best: R.best, wrong: R.wrong.slice(), full: earned, review: rv2, done: full, lang: R.lang, kind: R.kind, limit: !!R.limit };
   R = null; bump();
   nav('result', false);
 }
@@ -274,7 +293,6 @@ export function SpeakBtn({ t, l, label = 'Vorlesen' }: { t: string; l: SpeakLang
   return <button className="ico" aria-label={label} onClick={() => speak(t, l, { slow: getLastSaid() === t })}><I.Spk /></button>;
 }
 const fmt = (ms: number) => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const PRAISE = ['Richtig!', 'Super!', 'Stark!', 'Genau!'];
 
 /* Pause: the clock stops (time box moves on by the length of the pause). */
 function pause() { if (R && !R.paused && !R.review && !R.limit) { R.paused = Date.now(); saveRun(); bump(); } }
@@ -309,7 +327,6 @@ export function Run() {
   const [moreAcc, setMoreAcc] = useState(false);
   const tiRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const nxRef = useRef<HTMLButtonElement>(null);
-  const praise = useRef(PRAISE[0]);
 
   useEffect(() => { if (!R) nav('home', false); }, []);
   useEffect(() => { setGuard(() => { if (R) { confirmQuit(); return true; } return false; }); return () => setGuard(null); }, []);
@@ -325,7 +342,7 @@ export function Run() {
   // Frage vorlesen, sobald sie erscheint
   useEffect(() => {
     if (!R || !q) return;
-    setTyped(''); setShowWord(false); praise.current = PRAISE[rnd(PRAISE.length)];
+    setTyped(''); setShowWord(false);
     if (R.kind === 'spell') void speak(q.ans, q.ansL, { queue: true });
     else if (q.mode === 'listen') void speak(q.it.term, R.lang, { queue: true });
     else if (store.get().settings.auto && q.askL !== 'de') void speak(q.ask, q.askL, { queue: true });
@@ -364,9 +381,9 @@ export function Run() {
       {!r.review && !r.limit && <button className="btn ghost sm" id="pause" onClick={pause}>Pause</button>}
     </div>
     {r.paused ? <section className="card pausec" id="pausecard"><h2>Pause</h2><p className="note">Die Uhr steht. Weiter, wenn du bereit bist.</p><button className="btn big" onClick={resume}>Weiter</button></section> : <>
-    <div className="meta"><span>{r.streak >= 3 ? r.streak + ' richtig in Folge' : ''}</span><span>Diese Runde: +<b id="rpts">{r.pts}</b></span></div>
+    {!lrsOn('noPercent') && <div className="meta"><span>{r.streak >= 3 ? r.streak + ' richtig in Folge' : ''}</span><span>Diese Runde: +<b id="rpts">{r.pts}</b></span></div>}
     <section className="card qcard" id="q">
-      <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.neu ? 'Neu' : MODES[q.mode]}{q.mode === 'build' ? ' · bau den Satz auf ' + LANGN[r.lang] : ''}
+      <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.neu ? 'Neues Wort – schau es dir an' : MODES[q.mode]}{q.mode === 'build' ? ' · bau den Satz auf ' + LANGN[r.lang] : ''}
         {lrsOn('readAll') && <SpeakBtn t={instruction(q, r.lang)} l="de" label="Aufgabe vorlesen" />}</div>
       {r.kind === 'spell' && !r.flipped && <div className="look">
         <div className="ask" lang={q.ansL}><span>{q.ans}</span><SpeakBtn t={q.ans} l={q.ansL} /></div>
@@ -383,7 +400,7 @@ export function Run() {
         {r.flipped && <div className="back"><span lang={q.ansL}>{q.ans}</span>{q.it.ex && <small className="ex" lang={r.lang}>{q.it.ex}</small>}</div>}
         {!r.answered && <div className="acts">{!r.flipped
           ? <button className="btn" onClick={flip}>Umdrehen</button>
-          : <><button className="btn" onClick={() => answer('ok')}>Gewusst</button><button className="btn ghost" onClick={() => answer('no')}>Nicht gewusst</button></>}</div>}
+          : <><button className="btn" onClick={() => answer('ok')}>{q.neu ? 'Kannte ich schon' : 'Gewusst'}</button><button className="btn ghost" onClick={() => answer('no')}>{q.neu ? 'Noch nicht' : 'Nicht gewusst'}</button></>}</div>}
       </>}
 
       {q.opts && <div className="opts">{q.opts.map((o, i) => {
@@ -419,16 +436,16 @@ export function Run() {
       </>}
 
       <div id="fb" aria-live="polite">{r.answered && <div className={'fb ' + (ok ? 'ok' : 'no')}>
-        {spelling ? <><b>Richtig! So schreibt man es:</b><span className="spellans"><strong lang={q.ansL}><Marked ans={q.ans} typed={typed} /></strong>{lrsOn('readAll') && <SpeakBtn t={q.ans} l={q.ansL} />}</span>{lrsOn('readAll') && hintOf(q, typed) && <small className="memo">{hintOf(q, typed)}</small>}</>
+        {spelling ? <><b>Wort richtig. So schreibt man es:</b><span className="spellans"><strong lang={q.ansL}><Marked ans={q.ans} typed={typed} /></strong>{lrsOn('readAll') && <SpeakBtn t={q.ans} l={q.ansL} />}</span>{hintOf(q, typed) && <small className="memo"><b>Merkhilfe:</b> {hintOf(q, typed)}</small>}</>
           : <>
-        <b>{ok ? (r.res === 'almost' ? 'Fast richtig!' : praise.current) : articleHint ? 'Das Wort stimmt – nur der Artikel nicht.' : fNo ? 'Kein Problem – kommt bald nochmal.' : 'Nicht ganz.'}</b>
+        <b>{articleHint ? 'Das Wort stimmt – nur der Artikel nicht.' : fNo ? 'Kein Problem – kommt bald nochmal.' : praiseTxt}</b>
         {q.mode === 'type' && typed.trim() && (!ok || r.res === 'almost') && !store.get().settings.lrs.on && <span>Deine Antwort: <em lang={q.ansL}>{typed.trim()}</em></span>}
         {((!ok && !fNo) || r.res === 'almost') && <span>Richtig ist: <strong lang={q.ansL}>{q.mode === 'type' ? <Marked ans={q.ans} typed={typed} /> : q.ans}</strong>{lrsOn('readAll') && <SpeakBtn t={q.ans} l={q.ansL} />}</span>}
-        {q.mode === 'type' && !ok && store.get().settings.lrs.on && hintOf(q, typed) && <small className="memo">{hintOf(q, typed)}</small>}
+        {q.mode === 'type' && (!ok || r.res === 'almost') && hintOf(q, typed) && <small className="memo"><b>Merkhilfe:</b> {hintOf(q, typed)}</small>}
           </>}
         {q.mode === 'type' && !ok && !store.get().settings.lrs.on && (overridden ? <span className="ovrd">Zählt nicht als Fehler (ohne Punkte).</span>
           : <button className="btn ghost sm" id="ovr" onClick={override}>Ich hatte recht</button>)}
-        {ok && bonus && <span className="streak">+10 Serienbonus</span>}
+        {ok && bonus && !lrsOn('noPercent') && <span className="streak">+10 Serienbonus</span>}
         <button ref={nxRef} className="btn" id="nx" onClick={() => (isLast ? finish(true) : next())}>{isLast ? 'Ergebnis' : 'Weiter'}</button>
       </div>}</div>
     </section></>}
@@ -441,19 +458,20 @@ export function Result() {
   if (!RES) return null;
   const r = RES, pct = r.n ? Math.round(r.ok / r.n * 100) : 0;
   return <section className="card">
-    <h2>{r.kind === 'spell' ? 'Schreibweise geübt!' : r.kind === 'due' ? (r.done ? 'Heute dran – geschafft!' : 'Heute dran – beendet') : r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.done ? (pct >= 60 ? 'Zeit um – gut gemacht!' : 'Zeit um!') : 'Einheit beendet'}</h2>
-    {lrsOn('noPercent')
-      ? <div className="stats"><div><b>{r.ok}</b><span>gewusst</span></div><div><b>{r.wrong.length}</b><span>üben wir noch</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
+    <h2>{r.kind === 'spell' ? 'Schreibweise geübt!' : r.kind === 'due' ? (r.done ? 'Heute dran – geschafft!' : 'Heute dran – beendet') : r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.done ? (r.limit ? 'Geschafft – gut gemacht!' : pct >= 60 ? 'Zeit um – gut gemacht!' : 'Zeit um!') : 'Einheit beendet'}</h2>
+    {r.kind === 'spell' ? <div className="stats"><div><b>{Math.max(0, r.n - r.wrong.length)}</b><span>richtig geschrieben</span></div><div><b>{r.wrong.length}</b><span>üben wir nochmal</span></div></div>
+      : lrsOn('noPercent')
+      ? <div className="stats"><div><b>{Math.max(0, r.n - r.wrong.length)}</b><span>gewusst</span></div><div><b>{r.wrong.length}</b><span>üben wir noch</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
       : <div className="stats"><div><b>{r.n}</b><span>Fragen</span></div><div><b>{pct}%</b><span>richtig</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>}
     {r.full && <p className="bonus">inklusive 20 Bonuspunkte {lrsOn('hideTimer') ? 'fürs Dranbleiben' : 'für die ganze Timebox'}</p>}
-    {r.best >= 5 && <p>Beste Serie: {r.best} richtig hintereinander</p>}
-    {r.n > 0 && <p className="verdict">{pct >= 90 ? 'Super – das sitzt!' : pct >= 70 ? 'Gut gemacht!' : pct >= 40 ? 'Guter Anfang – wiederhol die Fehler, dann sitzen sie.' : 'Dranbleiben – mit jeder Runde wird es leichter.'}</p>}
+    {r.best >= 5 && !lrsOn('noPercent') && <p>Beste Serie: {r.best} richtig hintereinander</p>}
+    {r.n > 0 && r.kind !== 'spell' && <p className="verdict">{verdict(pct, r.wrong.length, lrsOn('noPercent'))}</p>}
     {r.wrong.length ? <>
       <div className="acts"><button className="btn" onClick={() => startReview(r.wrong)}>{r.wrong.length === 1 ? '1 Fehler' : r.wrong.length + ' Fehler'} wiederholen</button><button className="btn ghost" onClick={() => nav('home')}>Zur Übersicht</button></div>
       <h3>Nochmal üben</h3>
       <ul className="wl">{r.wrong.map(i => <li key={i.id}><span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span><span className="t" lang={r.lang}>{i.term}</span><span className="tr">{i.tr}</span><SpeakBtn t={i.term} l={r.lang} /><span /></li>)}</ul>
     </> : <>
-      <p>{r.n ? 'Keine Fehler – stark!' : 'Diesmal wurde keine Frage beantwortet.'}</p>
+      {!r.n && <p>Diesmal wurde keine Frage beantwortet.</p>}
       <div className="acts"><button className="btn" onClick={() => startRun()}>Noch eine Runde</button><button className="btn ghost" onClick={() => nav('home')}>Zur Übersicht</button></div>
     </>}
   </section>;
