@@ -25,6 +25,9 @@ export const askSig = signal<Ask | null>(null);
 /** Confirmation dialog. Deleting/resetting is shown as dangerous (red, focus on cancel). */
 export const ask = (text: string, yes: string, fn: Fn, no = 'Abbrechen') => askSig.set({ text, yes, no, fn, danger: /löschen|zurücksetzen/i.test(yes), soft: /beenden/i.test(yes) });
 
+/** A new app version is downloaded and waiting; apply() activates it and reloads. */
+export const updateSig = signal<{ apply: () => void } | null>(null);
+
 /* ---------- Punkte ---------- */
 export const plusSig = signal<{ id: number; n: number } | null>(null);
 export function addPoints(n: number) {

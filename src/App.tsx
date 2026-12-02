@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import { useData } from './state';
-import { askSig, go, initNav, plusSig, toastSig, viewSig, type View } from './ui';
+import { askSig, go, initNav, plusSig, toastSig, updateSig, viewSig, type View } from './ui';
 import * as I from './icons';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
@@ -21,6 +21,7 @@ export function App() {
   const t = toastSig.use();
   const a = askSig.use();
   const plus = plusSig.use();
+  const upd = updateSig.use();
   const [plusList, setPlusList] = useState<{ id: number; n: number }[]>([]);
 
   useEffect(() => { const resumed = resumeRun(); initNav(resumed ? 'run' : 'home', resumed); }, []);
@@ -60,6 +61,7 @@ export function App() {
       </div>
     </div></header>
     <main id="main" className="wrap">{screen}</main>
+    {upd && view !== 'run' && <div className="updbar" role="status" id="updbar"><span>Neue Version verfügbar</span><button className="btn sm" onClick={upd.apply}>Aktualisieren</button></div>}
     <div className={'toast' + (t ? ' on' : '')} role="status">{t && <><span>{t.text}</span>{t.act && <button className="tbtn" onClick={() => { toastSig.set(null); t.act!.fn(); }}>{t.act.label}</button>}</>}</div>
     {a && <div className="modal" onClick={e => { if (e.target === e.currentTarget) askSig.set(null); }}>
       <div className="card" role="dialog" aria-modal="true"><p>{a.text}</p>

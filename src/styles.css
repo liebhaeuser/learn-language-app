@@ -277,3 +277,5 @@ mark.diff{background:color-mix(in srgb,#ffb703 38%,transparent);color:inherit;bo
 .linkbtn{background:none;border:0;padding:6px 2px;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:44px}
 .card.newv{display:flex;align-items:center;justify-content:space-between;gap:12px}.card.newv small{display:block}
 .card.news ul{margin:0;padding-left:20px}.card.news li{margin:6px 0}
+.updbar{position:fixed;left:12px;right:12px;top:64px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:16px;background:var(--fill);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.updbar .btn{background:#fff;color:var(--fill)}

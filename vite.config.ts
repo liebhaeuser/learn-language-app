@@ -21,7 +21,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',   // new versions wait until the user taps "Aktualisieren" (see updateSig)
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
         name: 'Vokabeltraining',
