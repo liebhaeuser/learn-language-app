@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { kvGet, kvSet } from './lib/db';
 import { seedBooks } from './lib/seed';
+import { VERSION } from './changelog';
 
 export type Lang = 'fr' | 'en';
 export type SpeakLang = 'fr' | 'en' | 'de';
@@ -34,6 +35,8 @@ export interface Data {
   streak?: { last: string; n: number };
   /** how many new words were started today (limits the new words offered by "Heute dran") */
   newDay?: { d: string; n: number };
+  /** version whose "Was ist neu?" page was last opened (new installs start at the current version) */
+  seen?: string;
 }
 
 export const LANGN: Record<SpeakLang, string> = { fr: 'Französisch', en: 'Englisch', de: 'Deutsch' };
@@ -69,7 +72,7 @@ export const GAMES: GameMeta[] = [
 ];
 
 function fresh(): Data {
-  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {}, lrs: { ...LRS_OFF } }, sets: {}, games: {}, onboarded: false };
+  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {}, lrs: { ...LRS_OFF } }, sets: {}, games: {}, onboarded: false, seen: VERSION };
 }
 
 /** Points are also kept in localStorage, written synchronously, so a quick reload can't lose them. */
@@ -82,6 +85,7 @@ let saveT: ReturnType<typeof setTimeout> | undefined;
 export async function initStore() {
   const d = await kvGet<Data>('data');
   if (d && d.v === 1 && Array.isArray(d.books)) data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } };
+  if (d && d.seen === undefined) data.seen = '';   // existing users see the "new" hint once
   if (d && d.onboarded === undefined) data.onboarded = true;   // existing users: no first-start questions
   try { const lp = Number(localStorage.getItem(PKEY)); if (lp > data.points) data.points = lp; } catch { /* no storage */ }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GAMES, GOAL_DEFAULT, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang } from '../state';
-import { ask, nav, parentGate, toast } from '../ui';
+import { ask, go, nav, parentGate, toast } from '../ui';
+import { VERSION } from '../changelog';
 import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
 
@@ -84,6 +85,7 @@ export function Settings() {
       <p className="note" style={{ marginTop: 6 }}>Löscht alle Bücher, Vokabeln, Punkte und Einstellungen auf diesem Gerät. Das lässt sich nicht rückgängig machen.</p>
       <button className="btn ghost danger" onClick={() => ask('Wirklich alles zurücksetzen? Alle Bücher, Vokabeln, Punkte und Einstellungen gehen verloren.', 'Zurücksetzen', () => { store.reset(); nav('home'); toast('Zurückgesetzt'); })}>Alles zurücksetzen …</button>
     </section>
+    <p className="note">Version {VERSION} · <button className="linkbtn" onClick={() => go('news')}>Was ist neu?</button></p>
     <p className="note">Alle Daten bleiben auf diesem Gerät. Installiere die App über das Browser-Menü („App installieren“ bzw. „Zum Home-Bildschirm“), damit sie offline funktioniert und Daten nicht vom Browser gelöscht werden.</p>
   </>;
 }

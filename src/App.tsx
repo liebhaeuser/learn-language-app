@@ -11,6 +11,7 @@ import { Scan } from './screens/Scan';
 import { Games, GameScreen } from './screens/Games';
 import { Settings } from './screens/Settings';
 import { Books } from './screens/Books';
+import { News } from './screens/News';
 
 const TABS: [View, string, () => JSX.Element][] = [['home', 'Start', I.Home], ['setup', 'Lernen', I.Learn], ['games', 'Spiele', I.Trophy], ['words', 'Vokabeln', I.List]];
 
@@ -46,6 +47,7 @@ export function App() {
     case 'game': screen = <GameScreen />; break;
     case 'settings': screen = <Settings />; break;
     case 'books': screen = <Books />; break;
+    case 'news': screen = <News />; break;
     default: screen = <Home />;
   }
   return <>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { addDays, book, doneToday, GAMES, goalOf, hardItems, items, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav } from '../ui';
+import { VERSION } from '../changelog';
 import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
 import { hasVoice, onSpeechChange, piperReady, wsKnown } from '../lib/speech';
 import * as I from '../icons';
@@ -31,6 +32,7 @@ export function Home() {
       </div>
       <div className="ring" style={{ ['--p' as string]: tp }} aria-label={tp + ' Prozent gelernt'}><b>{tp}%<small>gelernt</small></b></div>
     </section>
+    {d.seen !== VERSION && <section className="card newv" id="newv"><div><b>Neu in Version {VERSION}</b><small>Heute dran, Tagesziel, mehr Lesehilfen</small></div><button className="btn sm" onClick={() => go('news')}>Ansehen</button></section>}
     {all.length > 0 && <section className="card today" id="today">
       <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
       {nToday > 0 ? <>

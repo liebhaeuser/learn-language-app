@@ -1,0 +1,31 @@
+/* Version history shown on the "Was ist neu?" page. Newest first; the first entry is the current version
+   (keep package.json "version" in sync). Texts are for learners and parents, so they stay in German. */
+export interface Release { v: string; date: string; title: string; items: string[] }
+
+export const CHANGELOG: Release[] = [
+  { v: '0.3.0', date: '2026-12-02', title: 'Heute dran, Tagesziel und mehr Lesehilfen', items: [
+    'Neu auf der Startseite: „Heute dran“ zeigt, welche Wörter du jetzt wiederholen solltest, und ein paar neue dazu. Gewusste Wörter kommen später wieder, schwierige schon morgen.',
+    'Tagesziel (5, 10 oder 20 Wörter, in den Einstellungen) und eine Serie, die dich ohne Druck begleitet.',
+    'Pause-Knopf, der die Uhr anhält, und die Lernzeit „20 Fragen, ohne Uhr“.',
+    'Leichter lesen & schreiben: Die Stelle, an der ein Wort anders geschrieben wird, ist markiert, mit kleinen Merkhilfen für b/d, p/q, m/n und ie/ei.',
+    'Leichter lesen & schreiben: Langes Drücken auf eine Antwort liest sie vor, auch die Aufgabe lässt sich vorlesen. Die Akzentleiste ist übersichtlicher.',
+    '„Schreibweise üben“: Wort ansehen, anhören, abdecken, schreiben. Das gibt keine Punkte und ändert den Lernstand nicht.',
+    'Neue Seite „Was ist neu?“ mit Versionsnummer.'
+  ] },
+  { v: '0.2.0', date: '2026-12-02', title: 'Kindertest, Punkte und Lernstand', items: [
+    'Beim ersten Start fragt die App nach dem Buch und ob Lesen oder Schreiben manchmal schwer fällt.',
+    'Fairere Punkte: Karteikarten und Multiple Choice bringen weniger als Eintippen, ein Wort steigt höchstens einmal pro Tag auf, und für sehr viel Üben am Tag gibt es nur noch halbe Punkte.',
+    'Genauere Prüfung: „something“ für „sth“, britische und amerikanische Schreibweise, optionales „to“ und ähnliche Varianten zählen als richtig.',
+    'Jedes Wort zeigt seinen Lernstand als fünf Punkte.',
+    'Der Lernstand wird gleich gespeichert, auch wenn du die App schnell schließt.',
+    'Schriften werden mit der App ausgeliefert (kein Laden aus dem Internet).'
+  ] },
+  { v: '0.1.0', date: '2026-12-01', title: 'Erste Version', items: [
+    'Vokabeln und Sätze üben: Karteikarten, Multiple Choice, Eintippen, Hören und Satzbau.',
+    'Beliebig viele Bücher mit Kapiteln, Vokabeln scannen oder einfügen.',
+    'Vorlesen mit besseren Stimmen (auch ohne Internet) und vier Mini-Spiele, die mit Punkten freigeschaltet werden.',
+    '„Schwierige Wörter“ und der Modus „Leichter lesen & schreiben“.',
+    'Als App installierbar und offline nutzbar.'
+  ] }
+];
+export const VERSION = CHANGELOG[0].v;
