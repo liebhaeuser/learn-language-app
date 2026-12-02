@@ -77,7 +77,7 @@ export function GameScreen() {
           store.update(dd => { const g = dd.games[current] || { best: 0, plays: 0 }; g.plays++; g.best = Math.max(g.best, s.points); dd.games[current] = g; });
         }
       });
-    })().catch(() => { if (alive) setErr('Das Spiel konnte nicht geladen werden. Bitte Internetverbindung prüfen.'); });
+    })().catch(() => { if (alive) setErr(!document.createElement('canvas').getContext('webgl') ? 'Dieser Browser kann keine 3D-Grafik anzeigen.' : 'Das Spiel konnte nicht geladen werden. Beim ersten Mal braucht es Internet.'); });
     setGuard(() => { if (api.current && !sumRef.current) { api.current.end(); return true; } return false; });
     return () => { alive = false; api.current?.dispose(); api.current = null; setGuard(null); };
   }, [run]);
@@ -86,7 +86,7 @@ export function GameScreen() {
     <div className="runtop"><button className="btn ghost" onClick={() => { if (api.current && !sumRef.current) api.current.end(); else nav('games'); }}>Beenden</button><h2 style={{ margin: 0 }}>{meta.n}</h2></div>
     <div className="gstage" ref={stage} key={run}>
       <div className="hud" ref={hud} />
-      {err && <div className="msg">{err}</div>}
+      {err && <div className="msg">{err}{!err.includes('mindestens') && <div><button className="btn" style={{ marginTop: 12 }} onClick={() => setRun(r => r + 1)}>Nochmal versuchen</button></div>}</div>}
       {sum && <div className="over"><div className="card gsum">
         <h2>{sum.title}</h2>
         <div className="stats">{sum.stats.map(([l, v]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>

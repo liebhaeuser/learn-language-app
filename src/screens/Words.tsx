@@ -3,7 +3,7 @@ import { book, LANGN, store, useData, type Book, type Chapter } from '../state';
 import { ask, nav, toast } from '../ui';
 import { isSent, norm, uid } from '../lib/text';
 import { warmAudio } from '../lib/speech';
-import { parseText } from '../lib/scanParse';
+import { parseText, splitLine } from '../lib/scanParse';
 import { SpeakBtn } from './Run';
 import { scanFromFile, scanFromRows, takeOpenPaste } from './Scan';
 import * as I from '../icons';
@@ -47,7 +47,7 @@ export function Words() {
         <button className="btn ghost" onClick={() => { setPaste(true); setTimeout(() => pasteRef.current?.focus(), 30); }}>Text einfügen</button>
         <button className="btn ghost" onClick={() => {
           const sec = document.getElementById('ch-' + chap); const inp = sec?.querySelector<HTMLInputElement>('input[name=term]');
-          sec?.scrollIntoView({ behavior: 'smooth', block: 'end' }); setTimeout(() => inp?.focus({ preventScroll: true }), 350);
+          sec?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => inp?.focus({ preventScroll: true }), 350);
         }}>Wort eintippen</button>
       </div>
       {paste && <form id="pasteform" onSubmit={e => {
@@ -63,7 +63,7 @@ export function Words() {
       <ul className="wl">{c.items.map(i => <li key={i.id}>
         <span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span>
         <span className="t" lang={b.lang}>{i.term}</span>
-        <span className="tr">{i.tr}{i.ex && <small className="ex" lang={b.lang}>{i.ex}</small>}{(i.miss || 0) > 0 && (i.level || 0) <= 2 && <small className="miss">schwierig · {i.miss}× falsch</small>}</span>
+        <span className="tr">{i.tr}{i.ex && <small className="ex" lang={b.lang}>{i.ex}</small>}<span className="lv" title={'Lernstand ' + (i.level || 0) + ' von 5'} aria-label={'Lernstand ' + (i.level || 0) + ' von 5'}>{[1, 2, 3, 4, 5].map(k => <i key={k} className={(i.level || 0) >= k ? 'on' : ''} />)}</span>{(i.miss || 0) > 0 && (i.level || 0) <= 2 && <small className="miss">schwierig · {i.miss}× falsch</small>}</span>
         <SpeakBtn t={i.term} l={b.lang} />
         <button className="ico del" aria-label={i.term + ' löschen'} onClick={() => del(c.id, i.id)}><I.X /></button>
       </li>)}</ul>
@@ -85,9 +85,16 @@ export function Words() {
 
 function AddForm({ lang, onAdd }: { lang: 'fr' | 'en'; onAdd: (t: string, tr: string) => boolean }) {
   const [t, setT] = useState(''); const [tr, setTr] = useState('');
-  return <form className="add" onSubmit={e => { e.preventDefault(); if (t.trim() && tr.trim() && onAdd(t.trim(), tr.trim())) { setT(''); setTr(''); } }}>
-    <input name="term" value={t} onChange={e => setT(e.target.value)} placeholder={LANGN[lang]} required aria-label={LANGN[lang]} lang={lang} />
-    <input name="tr" value={tr} onChange={e => setTr(e.target.value)} placeholder="Deutsch" required aria-label="Deutsch" />
+  return <form className="add" noValidate onSubmit={e => {
+    e.preventDefault();
+    let a = t.trim(), b = tr.trim();
+    // everything typed into the first field ("the pencil der Bleistift" / "the ruler - das Lineal")
+    if (a && !b) { const s = splitLine(a); if (s.term && s.tr) { a = s.term; b = s.tr; } }
+    if (!a || !b) { toast(!a ? 'Bitte das Wort eintragen.' : 'Bitte die deutsche Übersetzung eintragen.'); return; }
+    if (onAdd(a, b)) { setT(''); setTr(''); }
+  }}>
+    <input name="term" value={t} onChange={e => setT(e.target.value)} placeholder={LANGN[lang]} aria-label={LANGN[lang]} lang={lang} />
+    <input name="tr" value={tr} onChange={e => setTr(e.target.value)} placeholder="Deutsch" aria-label="Deutsch" />
     <button className="btn">Hinzufügen</button>
   </form>;
 }

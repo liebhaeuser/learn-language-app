@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { book, items, LANGN, loadSet, lrsOn, MAXLEVEL, MODES, PTS, store, today, type Item, type Lang, type Mode, type SpeakLang } from '../state';
+import { BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, items, LANGN, LEARN_PTS_FULL, loadSet, lrsOn, MAXLEVEL, MODES, PTS, store, today, type Item, type Lang, type Mode, type SpeakLang } from '../state';
 import { addPoints, ask, nav, setGuard, toast } from '../ui';
-import { check, checkLenient, rnd, shuffle, tokens, type CheckResult } from '../lib/text';
+import { check, checkLenient, norm, rnd, shuffle, tokens, type CheckResult } from '../lib/text';
 import { getLastSaid, noVoice, speak } from '../lib/speech';
 import * as I from '../icons';
 
@@ -109,7 +109,7 @@ function next(render = true) {
     else { const opts = lv >= 2 ? mixm : mixm.filter(m => m !== 'type'); mode = opts[rnd(opts.length)]; }
   }
   if (mode === 'listen' && noVoice(R.lang)) mode = it.kind === 'sentence' ? 'build' : 'mc';
-  if (R.review && mode === 'flash') mode = it.kind === 'sentence' ? 'build' : 'mc';
+  if (R.review && (mode === 'flash' || mode === 'listen')) mode = it.kind === 'sentence' ? 'build' : 'mc';
   if (it.kind === 'sentence' && mode === 'mc') mode = 'build';
   if (it.kind === 'word' && mode === 'build') mode = 'mc';
   if (mode === 'listen') dir = 'fd';
@@ -177,12 +177,19 @@ function answer(res: CheckResult) {
     });
     // Points: half for "almost", for the same word from the 3rd time today and for mastered words;
     // self-rated cards at most 15 per round; streak bonus at most 3 times per round.
+    const ld0 = store.get().learnDay, ld = ld0 && ld0.d === t ? { ...ld0 } : { d: t, n: 0, flash: 0, bonus: 0 };
     let p = res === 'ok' ? PTS[q.mode] : Math.ceil(PTS[q.mode] / 2);
     if (hits >= 3) p = Math.ceil(p / 2);
     if (levelBefore >= 5) p = Math.ceil(p / 2);
-    if (q.mode === 'flash') { p = Math.min(p, Math.max(0, 15 - (R.flashPts || 0))); R.flashPts = (R.flashPts || 0) + p; }
-    if (counts && R.streak % 5 === 0 && (R.bonusN || 0) < 3) { p += 10; bonus = true; R.bonusN = (R.bonusN || 0) + 1; }
+    if (ld.n >= LEARN_PTS_FULL) p = Math.ceil(p / 2);
+    // entries where word and translation are the same (or a single character) give nothing ("a = a")
+    if (norm(it.term) === norm(it.tr) || norm(it.term).replace(/\s/g, '').length < 2) p = 0;
+    if (q.mode === 'flash') { p = Math.min(p, Math.max(0, 15 - (R.flashPts || 0)), Math.max(0, FLASH_PTS_PER_DAY - ld.flash)); R.flashPts = (R.flashPts || 0) + p; ld.flash += p; }
+    if (p > 0 && counts && R.streak % 5 === 0 && (R.bonusN || 0) < 3 && ld.bonus < BONUS_PER_DAY) { p += 10; bonus = true; R.bonusN = (R.bonusN || 0) + 1; ld.bonus++; }
+    ld.n += p;
+    store.update(d => { d.learnDay = ld; });
     R.pts += p; addPoints(p);
+    if (res === 'almost' && !R.wrong.includes(it)) R.wrong.push(it);
   } else {
     R.streak = 0;
     store.update(() => { it.level = Math.max(0, (it.level || 0) - 1); it.miss = (it.miss || 0) + 1; });
@@ -217,7 +224,7 @@ function finish(full: boolean) {
   // Time-box bonus only for actually working through it (at least 3 answers per minute)
   const mins = Math.round(R.total / 60000);
   const checked = R.cn || 0;   // self-rated cards don't count for the bonus
-  const earned = full && !rv2 && checked >= (lrsOn('hideTimer') ? Math.max(2, mins) : Math.max(3, mins * 3));
+  const earned = full && !rv2 && checked >= (lrsOn('hideTimer') ? Math.max(4, mins * 2) : Math.max(3, mins * 3));
   if (earned) { R.pts += 20; addPoints(20); }
   RES = { n: R.n, ok: R.ok, pts: R.pts, best: R.best, wrong: R.wrong.slice(), full: earned, review: rv2, done: full, lang: R.lang };
   R = null; bump();
@@ -238,7 +245,8 @@ export function Run() {
   useRun();
   const [, setNow] = useState(0);
   const [typed, setTyped] = useState('');
-  const tiRef = useRef<HTMLInputElement>(null);
+  const [showWord, setShowWord] = useState(false);
+  const tiRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const nxRef = useRef<HTMLButtonElement>(null);
   const praise = useRef(PRAISE[0]);
 
@@ -256,7 +264,7 @@ export function Run() {
   // Frage vorlesen, sobald sie erscheint
   useEffect(() => {
     if (!R || !q) return;
-    setTyped(''); praise.current = PRAISE[rnd(PRAISE.length)];
+    setTyped(''); setShowWord(false); praise.current = PRAISE[rnd(PRAISE.length)];
     if (q.mode === 'listen') void speak(q.it.term, R.lang, { queue: true });
     else if (store.get().settings.auto && q.askL !== 'de') void speak(q.ask, q.askL, { queue: true });
     if (q.mode === 'type') setTimeout(() => tiRef.current?.focus(), 50);
@@ -294,7 +302,9 @@ export function Run() {
     <section className="card qcard" id="q">
       <div className="mode">{MODES[q.mode]}{q.mode === 'build' ? ' · bau den Satz auf ' + LANGN[r.lang] : ''}</div>
       {q.mode === 'listen'
-        ? <><div className="ask"><button className="ico big" onClick={() => speak(q.it.term, r.lang, { slow: getLastSaid() === q.it.term })}><I.Spk /><span>Nochmal anhören</span></button></div><div className="mode">Was bedeutet das?</div></>
+        ? <><div className="ask"><button className="ico big" onClick={() => speak(q.it.term, r.lang, { slow: getLastSaid() === q.it.term })}><I.Spk /><span>Nochmal anhören</span></button></div>
+          <div className="mode">Was bedeutet das?</div>
+          {showWord ? <div className="ask small" lang={r.lang}><span>{q.it.term}</span></div> : <button className="btn ghost sm noaudio" onClick={() => setShowWord(true)}>Kein Ton? Wort zeigen</button>}</>
         : <div className="ask" lang={q.askL}><span>{q.ask}</span>{(q.askL !== 'de' || lrsOn('readAll')) && <SpeakBtn t={q.ask} l={q.askL} />}</div>}
 
       {q.mode === 'flash' && <>
@@ -311,7 +321,10 @@ export function Run() {
 
       {q.mode === 'type' && <>
         <form className="tf" onSubmit={e => { e.preventDefault(); if (typed.trim()) submitTyped(typed); }}>
-          <input ref={tiRef} id="ti" value={typed} onChange={e => setTyped(e.target.value)} disabled={r.answered} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Übersetzung" lang={q.ansL} aria-label="Antwort" />
+          {q.it.kind === 'sentence'
+            ? <textarea ref={tiRef} id="ti" rows={3} value={typed} onChange={e => setTyped(e.target.value)} disabled={r.answered} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Satz schreiben" lang={q.ansL} aria-label="Antwort"
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (typed.trim()) submitTyped(typed); } }} />
+            : <input ref={tiRef} id="ti" value={typed} onChange={e => setTyped(e.target.value)} disabled={r.answered} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Übersetzung" lang={q.ansL} aria-label="Antwort" />}
           <button className="btn" disabled={r.answered}>Prüfen</button>
         </form>
         {q.ansL === 'fr' && <div className="acc">{[...'éèêàâçôîûùœ'].map(c => <button key={c} type="button" disabled={r.answered} onClick={() => {
@@ -339,7 +352,7 @@ export function Run() {
         {q.mode === 'type' && typed.trim() && (!ok || r.res === 'almost') && !store.get().settings.lrs.on && <span>Deine Antwort: <em lang={q.ansL}>{typed.trim()}</em></span>}
         {((!ok && !fNo) || r.res === 'almost') && <span>Richtig ist: <strong lang={q.ansL}>{q.ans}</strong>{lrsOn('readAll') && <SpeakBtn t={q.ans} l={q.ansL} />}</span>}
           </>}
-        {q.mode === 'type' && !ok && (overridden ? <span className="ovrd">Zählt nicht als Fehler (ohne Punkte).</span>
+        {q.mode === 'type' && !ok && !store.get().settings.lrs.on && (overridden ? <span className="ovrd">Zählt nicht als Fehler (ohne Punkte).</span>
           : <button className="btn ghost sm" id="ovr" onClick={override}>Ich hatte recht</button>)}
         {ok && bonus && <span className="streak">+10 Serienbonus</span>}
         <button ref={nxRef} className="btn" id="nx" onClick={() => (isLast ? finish(true) : next())}>{isLast ? 'Ergebnis' : 'Weiter'}</button>

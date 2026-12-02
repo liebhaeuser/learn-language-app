@@ -35,16 +35,26 @@ export function dlev(a: string, b: string): number {
 /* Dictionary placeholders: "etw." / "jdm." are written out, English "sth" / "sb" are optional. */
 const PLACEHOLDERS: [RegExp, string][] = [
   [/\betw\.?(?=\s|$)/g, 'etwas'], [/\bjdm\.?(?=\s|$)/g, 'jemandem'], [/\bjdn\.?(?=\s|$)/g, 'jemanden'], [/\bjds\.?(?=\s|$)/g, 'jemandes'],
-  [/\b(sth|sb|s\.th\.|s\.b\.|qn|qc|qqn|qqch)\.?(?=\s|$)/g, '']
+  [/\b(sth|sb|s\.th\.|s\.b\.|qn|qc|qqn|qqch)\.?(?=\s|$)/g, ''], [/\b(something|somebody|someone)\b/g, '']
 ];
-const expand = (s: string) => PLACEHOLDERS.reduce((t, [re, r]) => t.replace(re, r), s.toLowerCase());
+/** In set phrases (not sentences) the possessive is interchangeable: "make up your/my mind". */
+const POSS = /\b(your|my|his|her|their|our|one's)\b/g;
+const expand = (s: string) => {
+  const t = PLACEHOLDERS.reduce((x, [re, r]) => x.replace(re, r), s.toLowerCase());
+  return /[.?!]\s*$/.test(t) || t.split(/\s+/).length > 6 ? t : t.replace(POSS, "one's");
+};
 /** Umlauts typed without the special keys count as correct (ae = ä, oe = ö, ue = ü, ss = ß). */
-const translit = (s: string) => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+const translit = (s: string) => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  // British and American spelling count the same (colour/color, apologise/apologize, centre/center, travelled/traveled)
+  .replace(/(b|ol|av|on|um|ig|ap|avi)our/g, '$1or').replace(/is(e|ed|es|ing|ation)\b/g, 'iz$1').replace(/ys(e|ed|es|ing)\b/g, 'yz$1').replace(/tre\b/g, 'ter').replace(/ll(ed|ing|er)\b/g, 'l$1');
 /** All accepted spellings of an answer: alternatives split at , ; /, with and without the parts in brackets. */
 export function variants(ans: string): string[] {
   const out = new Set<string>();
   for (const a of [ans, ...ans.split(/\s*[,;/]\s*/)]) {
-    for (const x of [a.replace(/[()]/g, ''), a.replace(/\([^)]*\)/g, '')]) { const v = norm(expand(x)); if (v) out.add(v); }
+    for (const x of [a.replace(/[()]/g, ''), a.replace(/\([^)]*\)/g, '')]) {
+      const v = norm(expand(x)); if (v) out.add(v);
+      if (v.startsWith('to ')) out.add(v.slice(3));   // "to" in front of English verbs is optional
+    }
   }
   return [...out];
 }
@@ -96,11 +106,11 @@ export function stripArticle(term: string, lang: string): string {
 export type LenientResult = 'ok' | 'spelling' | 'article' | 'no';
 /** Rough sound-alike key per language: spellings that sound the same map to the same key. */
 const SOUND: Record<string, [RegExp, string][]> = {
-  en: [[/^sch/g, 'sk'], [/ph/g, 'f'], [/au|aw/g, 'o'], [/z/g, 's'], [/ck|q/g, 'k'], [/c(?=[aou]|$)/g, 'k'], [/th/g, 't'], [/wh/g, 'w'], [/(ie|ei|ee|ea|y$)/g, 'i'], [/(ou|ow|oo)/g, 'u'], [/(.)\1+/g, '$1'], [/e(?=\s|$)/g, '']],
+  en: [[/^sch(?=o)/g, 'sk'], [/igh/g, 'ai'], [/ei|ay/g, 'ai'], [/[ai](?=[^aeiou]e$)/g, 'ai'], [/oa/g, 'ou'], [/c(?=[ei])/g, 's'], [/ä/g, 'e'], [/dsch/g, 'j'], [/tsch|tch/g, 'ch'], [/sch/g, 'sh'], [/tion$/g, 'shn'], [/schen$|schn$/g, 'shn'], [/ph/g, 'f'], [/au|aw/g, 'o'], [/z/g, 's'], [/ck|q/g, 'k'], [/c(?=[aou]|$)/g, 'k'], [/th/g, 't'], [/wh/g, 'w'], [/(ie|ei|ee|ea|y$)/g, 'i'], [/(ou|ow|oo)/g, 'u'], [/(.)\1+/g, '$1'], [/e(?=\s|$)/g, '']],
   fr: [[/eaux?|au/g, 'o'], [/(ai|ei|er$|ez$|et$)/g, 'e'], [/qu|k/g, 'k'], [/c(?=[aou])/g, 'k'], [/ph/g, 'f'], [/(.)\1+/g, '$1'], [/[estx](?=\s|$)/g, ''], [/h/g, '']],
   de: [[/v/g, 'f'], [/(dt|d)(?=\s|$)/g, 't'], [/ie/g, 'i'], [/ck/g, 'k'], [/ph/g, 'f'], [/(.)\1+/g, '$1'], [/h(?=[^aeiou]|$)/g, '']]
 };
-const soundKey = (s: string, lang: string) => (SOUND[lang] || SOUND.en).reduce((t, [re, r]) => t.replace(re, r), s);
+export const soundKey = (s: string, lang: string) => (SOUND[lang] || SOUND.en).reduce((t, [re, r]) => t.replace(re, r), s);
 const LART = /^(?:(der|die|das|den|dem|ein|eine|einen|le|la|les|un|une|des|the|an|a|to) |(l'))/;
 const GENDER: Record<string, string> = { le: 'm', un: 'm', la: 'f', une: 'f', der: 'm', den: 'm', dem: 'm', ein: 'm', einen: 'm', die: 'f', eine: 'f', das: 'n' };
 const flatL = (s: string) => deacc(translit(s)).replace(/^(le|la) (?=[aeiouh])/, "l'");
@@ -120,10 +130,15 @@ export function checkLenient(input: string, ans: string, lang: string, others: s
     if (A.art && B.art && A.art !== B.art && GENDER[A.art] && GENDER[B.art] && GENDER[A.art] !== GENDER[B.art]) return 'article';
     return 'spelling';
   }
+  const close = (a: string, b: string) => a === b || (a.length >= 3 && (dlev(a, b) <= Math.max(1, Math.floor(a.length / 4)) || dlev(soundKey(a, lang), soundKey(b, lang)) <= 1));
   for (const A of opts) {
-    const a = A.word, b = B.word;
-    if (a.length >= 3 && dlev(a, b) <= Math.max(1, Math.floor(a.length / 4))) return 'spelling';
-    if (a.length >= 3 && dlev(soundKey(a, lang), soundKey(b, lang)) <= 1) return 'spelling';
+    const aw = A.word.split(' '), bw = B.word.split(' ');
+    if (aw.length >= 3) {
+      // sentence: same number of words and each word the same or a spelling slip of it
+      if (aw.length === bw.length && aw.every((w, i) => close(w, bw[i]) || (w.length < 3 && w === bw[i]))) return 'spelling';
+      continue;
+    }
+    if (close(A.word, B.word)) return 'spelling';
   }
   return 'no';
 }

@@ -73,7 +73,7 @@ export function Scan() {
   useEffect(() => { setGuard(null); }, []);
   if (!SCAN) return null;
   const s = SCAN, b = book(), c = b.chapters.find(x => x.id === s.chap) || b.chapters[0];
-  const top = <div className="runtop"><button className="btn ghost" onClick={cancel}>Abbrechen</button><h2 style={{ margin: 0 }}>Seite scannen</h2></div>;
+  const top = <div className="runtop"><button className="btn ghost" onClick={cancel}>Abbrechen</button><h2 style={{ margin: 0 }}>{s.img ? 'Seite scannen' : 'Vokabeln prüfen'}</h2></div>;
   if (s.state === 'ocr') return <>{top}<section className="card">
     {s.img && <img className="scanimg" src={s.img} alt="Foto der Vokabelseite" />}
     <p aria-live="polite">{s.msg}</p><div className="bar"><i style={{ width: Math.round(s.prog * 100) + '%' }} /></div>
@@ -92,14 +92,14 @@ export function Scan() {
     bump();
   };
   return <>{top}
-    <section className="card"><h3>{s.rows.length} Zeilen erkannt</h3>
+    <section className="card"><h3>{s.rows.length === 1 ? '1 Zeile erkannt' : s.rows.length + ' Zeilen erkannt'}</h3>
       <p className="note" style={{ marginTop: 6 }}>Prüfe die Zeilen und korrigiere Fehler. Nur angehakte Zeilen mit Wort und Übersetzung werden ins Kapitel <b>{c.title}</b> übernommen. Der Beispielsatz ist optional.</p>
       {s.img && <details className="scanpic"><summary>Foto anzeigen</summary><img className="scanimg" src={s.img} alt="Foto der Vokabelseite" /></details>}
       <div className="shead"><span /><span>{LANGN[b.lang]}</span><span>Deutsch</span></div>
       <div id="srows">{s.rows.map((r, i) => <div key={i} className={'srow' + (r.on ? '' : ' off')}>
         <input type="checkbox" checked={r.on} aria-label={'Zeile ' + (i + 1) + ' übernehmen'} onChange={e => { r.on = e.target.checked; r.touched = true; bump(); }} />
-        <input type="text" value={r.term} lang={b.lang} aria-label={LANGN[b.lang] + ', Zeile ' + (i + 1)} onChange={e => set(i, 'term', e.target.value)} />
-        <input type="text" value={r.tr} aria-label={'Deutsch, Zeile ' + (i + 1)} onChange={e => set(i, 'tr', e.target.value)} />
+        <input type="text" value={r.term} placeholder={LANGN[b.lang]} lang={b.lang} aria-label={LANGN[b.lang] + ', Zeile ' + (i + 1)} onChange={e => set(i, 'term', e.target.value)} />
+        <input type="text" value={r.tr} placeholder="Deutsch" aria-label={'Deutsch, Zeile ' + (i + 1)} onChange={e => set(i, 'tr', e.target.value)} />
         <input type="text" className="exi" value={r.ex} placeholder="Beispielsatz (optional)" lang={b.lang} aria-label={'Beispielsatz, Zeile ' + (i + 1)} onChange={e => set(i, 'ex', e.target.value)} />
         {r.dup ? <small className="why">schon im Buch – wird nicht nochmal übernommen</small>
           : r.term.trim() && !r.tr.trim() ? <small className="why">Übersetzung fehlt</small>

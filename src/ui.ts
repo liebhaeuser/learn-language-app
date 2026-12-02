@@ -20,10 +20,10 @@ export function toast(text: string, ms = 2600, act?: Toast['act']) {
   toastSig.set({ id: Date.now(), text, act });
   clearTimeout(toastT); toastT = setTimeout(() => toastSig.set(null), ms);
 }
-export interface Ask { text: string; yes: string; no: string; fn: Fn; danger: boolean }
+export interface Ask { text: string; yes: string; no: string; fn: Fn; danger: boolean; soft: boolean }
 export const askSig = signal<Ask | null>(null);
 /** Confirmation dialog. Deleting/resetting is shown as dangerous (red, focus on cancel). */
-export const ask = (text: string, yes: string, fn: Fn, no = 'Abbrechen') => askSig.set({ text, yes, no, fn, danger: /löschen|zurücksetzen/i.test(yes) });
+export const ask = (text: string, yes: string, fn: Fn, no = 'Abbrechen') => askSig.set({ text, yes, no, fn, danger: /löschen|zurücksetzen/i.test(yes), soft: /beenden/i.test(yes) });
 
 /* ---------- Punkte ---------- */
 export const plusSig = signal<{ id: number; n: number } | null>(null);
@@ -80,7 +80,7 @@ export function initNav(defaultView: View, force = false) {
 
 /** Small hurdle for parents-only actions: a multiplication a child won't solve in passing. */
 export function parentGate(fn: Fn) {
-  const a = 12 + Math.floor(Math.random() * 8), b = 13 + Math.floor(Math.random() * 7);
+  const a = 120 + Math.floor(Math.random() * 80), b = 13 + Math.floor(Math.random() * 7);
   const r = window.prompt('Nur für Eltern: Wie viel ist ' + a + ' × ' + b + '?');
   if (r === null) return;
   if (Number(r.trim()) === a * b) fn(); else toast('Leider falsch.');

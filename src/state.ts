@@ -25,6 +25,10 @@ export interface Data {
   v: 1; points: number; demo: boolean; bookId: string; books: Book[];
   settings: Settings; sets: Record<string, LearnSet>; games: Record<string, { best: number; plays: number }>;
   gameDay?: { d: string; n: number };
+  /** per day: learning points, points from self-rated cards, streak bonuses */
+  learnDay?: { d: string; n: number; flash: number; bonus: number };
+  /** first-start questions answered (book, reading help) */
+  onboarded?: boolean;
 }
 
 export const LANGN: Record<SpeakLang, string> = { fr: 'Französisch', en: 'Englisch', de: 'Deutsch' };
@@ -36,6 +40,10 @@ export const PTS: Record<Exclude<Mode, 'mix'>, number> = { flash: 1, mc: 8, list
 export const MAXLEVEL: Record<Exclude<Mode, 'mix'>, number> = { flash: 2, mc: 3, listen: 5, type: 5, build: 5 };
 /** Points from mini games per day that count (games must not replace learning). */
 export const GAME_PTS_PER_DAY = 30;
+/** Learning points per day at full value; beyond that half (learning in small portions is better). */
+export const LEARN_PTS_FULL = 300;
+/** Per day: points from self-rated cards, number of streak bonuses. */
+export const FLASH_PTS_PER_DAY = 30, BONUS_PER_DAY = 6;
 /** Local date as YYYY-MM-DD. */
 export const today = () => new Date().toLocaleDateString('sv');
 
@@ -48,7 +56,7 @@ export const GAMES: GameMeta[] = [
 ];
 
 function fresh(): Data {
-  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {}, lrs: { ...LRS_OFF } }, sets: {}, games: {} };
+  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {}, lrs: { ...LRS_OFF } }, sets: {}, games: {}, onboarded: false };
 }
 
 /** Points are also kept in localStorage, written synchronously, so a quick reload can't lose them. */
@@ -61,6 +69,7 @@ let saveT: ReturnType<typeof setTimeout> | undefined;
 export async function initStore() {
   const d = await kvGet<Data>('data');
   if (d && d.v === 1 && Array.isArray(d.books)) data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } };
+  if (d && d.onboarded === undefined) data.onboarded = true;   // existing users: no first-start questions
   try { const lp = Number(localStorage.getItem(PKEY)); if (lp > data.points) data.points = lp; } catch { /* no storage */ }
 }
 const flush = () => { if (saveT !== undefined) { clearTimeout(saveT); saveT = undefined; void kvSet('data', data); } };
@@ -85,7 +94,7 @@ export const book = () => data.books.find(b => b.id === data.bookId) || data.boo
 export const items = (b: Book) => b.chapters.flatMap(c => c.items);
 export const prog = (list: Item[]) => list.length ? Math.round(list.reduce((s, i) => s + (i.level || 0), 0) / (5 * list.length) * 100) : 0;
 /** Words the learner keeps getting wrong: answered wrong before and not yet solid. */
-export const hardItems = (b: Book) => items(b).filter(i => (i.miss || 0) > 0 && (i.level || 0) <= 2)
+export const hardItems = (b: Book) => items(b).filter(i => (i.miss || 0) > 0 && (i.level || 0) <= 2 && !(i.day === today() && (i.hits || 0) >= 2))
   .sort((x, y) => (y.miss || 0) - (x.miss || 0) || (x.level || 0) - (y.level || 0));
 /** Is an LRS helper active (master switch on and the helper on)? */
 export const lrsOn = (k: Exclude<keyof Lrs, 'on'>) => data.settings.lrs.on && !!data.settings.lrs[k];

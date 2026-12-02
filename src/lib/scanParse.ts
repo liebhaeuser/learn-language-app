@@ -34,7 +34,7 @@ function parseOCR(lines){
  return out.filter(e=>hasLetters(e.term)||hasLetters(e.tr)).map(({_y,...e})=>e)}
 /* eine Textzeile: Wort und Übersetzung durch Tab, „ - “, „ – “, „=“, „:“ oder mehrere Leerzeichen getrennt */
 function splitLine(line){const t=(line||'').trim();
- let m=t.split(/\t+| {2,}| [–—-] | ?= ?/);
+ let m=(t.match(/;/g)||[]).length>=2?t.split(/ ?; ?/):t.split(/\t+| {2,}| [–—-] | ?= ?/);
  if(m.length<2)m=t.split(/ ?; ?/);
  if(m.length<2)m=t.split(/ ?: /);
  /* no separator: split before a German article ("the pencil der Bleistift") */
