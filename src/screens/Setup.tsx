@@ -18,7 +18,7 @@ export function Setup() {
         const ch = s.ch.includes(c.id) ? s.ch.filter(x => x !== c.id) : [...s.ch, c.id];
         upd({ ch, all: b.chapters.every(x => !x.items.length || ch.includes(x.id)) });
       }, !c.items.length))}</div></div>
-    <div className="grp"><h3>Zeit</h3><div className="chips">{[2, 5, 10, 15].map(m => chip('m' + m, s.min === m, m + ' Min.', () => upd({ min: m })))}</div></div>
+    <div className="grp"><h3>Zeit</h3><div className="chips">{[2, 5, 10, 15].map(m => chip('m' + m, s.min === m, m + ' Min.', () => upd({ min: m })))}{chip('m0', s.min === 0, <>20 Fragen<small>ohne Uhr</small></>, () => upd({ min: 0 }))}</div></div>
     <div className="grp"><h3>Lernart</h3><div className="chips">{(Object.keys(MODES) as Mode[]).map(m => {
       const nv = m === 'listen' && noVoice(b.lang);
       return chip(m, s.mode === m, <>{MODES[m]}<small>{nv ? 'keine Stimme gefunden' : MODEDESC[m]}</small></>, () => upd({ mode: m }), nv, 'mode');

@@ -142,3 +142,33 @@ export function checkLenient(input: string, ans: string, lang: string, others: s
   }
   return 'no';
 }
+
+/** Shows where a typed answer differs from the solution: segments of the solution, bad = letter missing or wrong.
+    Returns null if there is nothing to mark or the answers are too different to be a slip. Hint = memory aid for
+    typical mix-ups (b/d, p/q, m/n, ie/ei). */
+export function markDiff(typed: string, ans: string): { segs: { t: string; bad: boolean }[]; hint?: string } | null {
+  const a = [...ans], b = [...typed.trim().toLowerCase()], al = a.map(c => c.toLowerCase());
+  const n = a.length, m = b.length;
+  if (!m || n > 40 || dlev(al.join(''), b.join('')) > Math.max(2, Math.floor(n / 2))) return null;
+  const d: number[][] = Array.from({ length: n + 1 }, (_, i) => [i, ...Array(m).fill(0)]);
+  for (let j = 1; j <= m; j++) d[0][j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (al[i - 1] === b[j - 1] ? 0 : 1));
+  const bad: boolean[] = Array(n).fill(false), pairs: string[] = [];
+  let i = n, j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + (al[i - 1] === b[j - 1] ? 0 : 1)) {
+      if (al[i - 1] !== b[j - 1]) { bad[i - 1] = true; pairs.push([b[j - 1], al[i - 1]].sort().join('')); }
+      i--; j--;
+    } else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { bad[i - 1] = true; i--; }   // letter missing in the typed answer
+    else { if (n) bad[Math.min(i, n - 1)] = true; j--; }                          // extra letter typed
+  }
+  if (!bad.some(Boolean)) return null;
+  const segs: { t: string; bad: boolean }[] = [];
+  a.forEach((c, k) => { const last = segs[segs.length - 1]; if (last && last.bad === bad[k]) last.t += c; else segs.push({ t: c, bad: bad[k] }); });
+  const x = b.join(''), y = al.join('');
+  const hint = pairs.includes('bd') ? 'b und d: Bei b zeigt der Bauch nach rechts, bei d nach links.'
+    : pairs.includes('pq') ? 'p und q: Bei p zeigt der Bauch nach rechts, bei q nach links.'
+    : pairs.includes('mn') ? 'm hat drei Striche, n hat zwei.'
+    : (/ie/.test(y) && /ei/.test(x)) || (/ei/.test(y) && /ie/.test(x)) ? 'ie oder ei? Schau genau auf die Reihenfolge der Buchstaben.' : undefined;
+  return { segs, hint };
+}

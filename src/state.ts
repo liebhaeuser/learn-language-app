@@ -7,8 +7,9 @@ export type SpeakLang = 'fr' | 'en' | 'de';
 export type Mode = 'mix' | 'flash' | 'mc' | 'type' | 'listen' | 'build';
 export type Dir = 'fd' | 'df' | 'mix';
 /** level 0–5 (learning progress), miss = how often answered wrong */
-/** up = day of the last level-up (max one per day), day/hits = correct answers today */
-export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; up?: string; day?: string; hits?: number; optional?: boolean }
+/** up = day of the last level-up (max one per day), day/hits = correct answers today,
+    due = next day the word should be repeated (spaced repetition, YYYY-MM-DD) */
+export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; up?: string; day?: string; hits?: number; due?: string; optional?: boolean }
 export interface Chapter { id: string; title: string; items: Item[] }
 export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[] }
 /** all !== false: learn every non-empty chapter, including ones added later. */
@@ -20,7 +21,7 @@ export interface Lrs {
   hideTimer: boolean; readAll: boolean; readable: boolean; noPercent: boolean;
 }
 export const LRS_OFF: Lrs = { on: false, lenient: false, meaning: false, kidMayGrade: false, hideTimer: false, readAll: false, readable: false, noPercent: false };
-export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>>; lrs: Lrs }
+export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>>; lrs: Lrs; /** daily goal in words (default 10) */ goal?: number }
 export interface Data {
   v: 1; points: number; demo: boolean; bookId: string; books: Book[];
   settings: Settings; sets: Record<string, LearnSet>; games: Record<string, { best: number; plays: number }>;
@@ -29,6 +30,10 @@ export interface Data {
   learnDay?: { d: string; n: number; flash: number; bonus: number };
   /** first-start questions answered (book, reading help) */
   onboarded?: boolean;
+  /** days in a row with the daily goal reached (last = most recent such day); no points, no penalty */
+  streak?: { last: string; n: number };
+  /** how many new words were started today (limits the new words offered by "Heute dran") */
+  newDay?: { d: string; n: number };
 }
 
 export const LANGN: Record<SpeakLang, string> = { fr: 'Französisch', en: 'Englisch', de: 'Deutsch' };
@@ -46,6 +51,14 @@ export const LEARN_PTS_FULL = 300;
 export const FLASH_PTS_PER_DAY = 30, BONUS_PER_DAY = 6;
 /** Local date as YYYY-MM-DD. */
 export const today = () => new Date().toLocaleDateString('sv');
+/** Date n days after d (both YYYY-MM-DD, local time). */
+export const addDays = (d: string, n: number) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv'); };
+/** Spaced repetition: days until a word is due again, by level after the answer. A word moves up one level per day at most,
+    so answering it ten times in one day doesn't push its next date away. */
+export const INTERVAL = [1, 1, 3, 7, 14, 30];
+/** Words per "Heute dran" session: due words first, plus a few new ones. */
+export const DUE_MAX = 10, NEW_PER_DAY = 5;
+export const GOAL_DEFAULT = 10;
 
 export interface GameMeta { id: 'balloons' | 'memory' | 'scramble' | 'maze'; n: string; need: number; d: string }
 export const GAMES: GameMeta[] = [
@@ -107,3 +120,38 @@ export function loadSet(b: Book): LearnSet {
   return { ch: filled, min: 5, mode: 'mix', dir: 'fd', all: true };
 }
 export function storeSet(bookId: string, s: LearnSet) { store.update(d => { d.sets[bookId] = s; }); }
+
+const practicable = (b: Book) => items(b).filter(i => !i.optional);
+/** Words that should be repeated today: due date reached, or learned before due dates existed. Most overdue and lowest level first. */
+export const dueItems = (b: Book) => practicable(b)
+  .filter(i => i.due ? i.due <= today() : (i.level || 0) > 0)
+  .sort((x, y) => (x.due || '0000').localeCompare(y.due || '0000') || (x.level || 0) - (y.level || 0));
+/** A word that was never practised yet. */
+export const isNew = (i: Item) => !i.due && !(i.level || 0) && !i.miss && !i.hits && !i.up;
+/** Words never practised yet, in book order. */
+export const newItems = (b: Book) => practicable(b).filter(isNew);
+export const newToday = () => (data.newDay && data.newDay.d === today() ? data.newDay.n : 0);
+export const noteNew = () => store.update(d => { const t = today(); d.newDay = { d: t, n: (d.newDay && d.newDay.d === t ? d.newDay.n : 0) + 1 }; });
+/** What "Heute dran" practises: up to DUE_MAX due words plus up to NEW_PER_DAY new ones (fewer new ones if many are due). */
+export function todayList(b: Book): { due: Item[]; fresh: Item[] } {
+  const due = dueItems(b).slice(0, DUE_MAX);
+  const quota = Math.max(0, NEW_PER_DAY - newToday());
+  const fresh = newItems(b).slice(0, due.length >= DUE_MAX ? Math.min(2, quota) : quota);
+  return { due, fresh };
+}
+export const goalOf = () => data.settings.goal || GOAL_DEFAULT;
+/** Distinct words answered correctly today, across all books. */
+export const doneToday = () => { const t = today(); return data.books.reduce((n, b) => n + items(b).filter(i => i.day === t && (i.hits || 0) > 0).length, 0); };
+/** Days in a row with the goal reached, for display (0 when the chain is broken; nothing is shown then). */
+export const streakDays = () => { const s = data.streak, t = today(); return s && (s.last === t || s.last === addDays(t, -1)) ? s.n : 0; };
+/** Call after a correct answer; returns true the moment today's goal is reached for the first time. */
+export function noteGoal(): boolean {
+  const t = today();
+  if (data.streak?.last === t || doneToday() < goalOf()) return false;
+  store.update(d => { d.streak = { last: t, n: d.streak && d.streak.last === addDays(t, -1) ? d.streak.n + 1 : 1 }; });
+  return true;
+}
+/** Words known by meaning but misspelt lately (sp = spelling level, lowered by slips in the lenient LRS check). */
+export const spellItems = (b: Book) => practicable(b).filter(i => i.kind === 'word' && i.sp !== undefined && i.sp <= 1);
+/** Earliest due date after today, for "nothing due today" hints. */
+export const nextDue = (b: Book) => practicable(b).map(i => i.due).filter((x): x is string => !!x && x > today()).sort()[0];

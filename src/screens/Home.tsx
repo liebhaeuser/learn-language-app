@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { book, GAMES, hardItems, items, LANGN, loadSet, MODES, prog, store, unlocked, useData } from '../state';
+import { addDays, book, doneToday, GAMES, goalOf, hardItems, items, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav } from '../ui';
-import { SpeakBtn, startReview, startRun } from './Run';
+import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
 import { hasVoice, onSpeechChange, piperReady, wsKnown } from '../lib/speech';
 import * as I from '../icons';
 
 export function Home() {
   const d = useData();
   const b = book();
-  const all = items(b), tp = prog(all), set = loadSet(b), hard = hardItems(b);
+  const all = items(b), tp = prog(all), set = loadSet(b), hard = hardItems(b), spell = spellItems(b);
+  const { due, fresh } = todayList(b), nToday = due.length + fresh.length;
+  const gd = doneToday(), goal = goalOf(), sd = streakDays(), nd = nextDue(b), lrs = d.settings.lrs.on;
   const [, force] = useState(0);
   useEffect(() => onSpeechChange(() => force(x => x + 1)), []);
   useEffect(() => { document.querySelector('.books .seg[aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [b.id]);
@@ -25,10 +27,26 @@ export function Home() {
         <h1>{b.title}</h1>
         <p>{all.length} Einträge in {b.chapters.length} Kapiteln</p>
         <div className="acts"><button className="btn big" onClick={() => startRun()}>Weiterlernen</button><button className="btn alt" onClick={() => go('setup')}>Anpassen</button></div>
-        <p className="sub">{set.min} Min. · {MODES[set.mode]} · {!all.length ? 'noch keine Vokabeln' : set.all !== false ? 'alle Kapitel' : set.ch.length + ' Kapitel'}</p>
+        <p className="sub">{set.min ? set.min + ' Min.' : '20 Fragen'} · {MODES[set.mode]} · {!all.length ? 'noch keine Vokabeln' : set.all !== false ? 'alle Kapitel' : set.ch.length + ' Kapitel'}</p>
       </div>
       <div className="ring" style={{ ['--p' as string]: tp }} aria-label={tp + ' Prozent gelernt'}><b>{tp}%<small>gelernt</small></b></div>
     </section>
+    {all.length > 0 && <section className="card today" id="today">
+      <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
+      {nToday > 0 ? <>
+        <p className="note" style={{ margin: '4px 0 10px' }}>{[due.length ? due.length + (due.length === 1 ? ' Wort' : ' Wörter') + ' zum Wiederholen' : '', fresh.length ? fresh.length + ' neue' : ''].filter(Boolean).join(' und ')}. Das dauert nur ein paar Minuten.</p>
+        <button className="btn" id="todaybtn" onClick={startToday}>Los – {nToday} {nToday === 1 ? 'Wort' : 'Wörter'}</button>
+      </> : <p className="note" style={{ margin: '4px 0 10px' }}>Für heute ist alles wiederholt. Gut gemacht!{nd ? ' Die nächsten Wörter sind ' + (nd === addDays(today(), 1) ? 'morgen' : 'am ' + nd.split('-').reverse().slice(0, 2).join('.') + '.') + ' dran.' : ''}</p>}
+      <div className="goal" role="img" aria-label={lrs ? 'Heute geübt: ' + gd + ' Wörter' : 'Tagesziel: ' + Math.min(gd, goal) + ' von ' + goal + ' Wörtern'}>
+        {!lrs && <div className="bar"><i style={{ width: Math.min(100, gd / goal * 100) + '%' }} /></div>}
+        <small>{lrs ? 'Heute geübt: ' + gd + (gd === 1 ? ' Wort' : ' Wörter') : gd >= goal ? 'Tagesziel geschafft!' : 'Tagesziel: ' + gd + ' von ' + goal + ' Wörtern'}</small>
+      </div>
+    </section>}
+    {spell.length > 0 && <section className="card spellc" id="spellcard">
+      <h3>Schreibweise üben</h3>
+      <p className="note" style={{ margin: '4px 0 10px' }}>Bei diesen Wörtern kennst du die Bedeutung, nur beim Schreiben rutscht noch ein Buchstabe. Ansehen, anhören, abdecken, schreiben.</p>
+      <button className="btn" onClick={() => startSpell(spell.slice(0, 6))}>{spell.length > 6 ? '6 von ' + spell.length + ' üben' : 'Jetzt üben'}</button>
+    </section>}
     {hard.length > 0 && <section className="card hard">
       <div className="hardh"><h3>Schwierige Wörter</h3><span className="badge">{hard.length}</span></div>
       <p className="note" style={{ margin: '4px 0 10px' }}>{d.settings.lrs.on ? 'Diese Wörter üben wir noch ein bisschen. Beim Üben kommt jedes zweimal dran.' : 'Diese Wörter hattest du schon falsch (die Zahl zeigt, wie oft). Beim Üben kommt jedes zweimal dran.'}</p>

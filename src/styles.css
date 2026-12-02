@@ -263,3 +263,13 @@ textarea#ti{flex:1;font:inherit;font-size:18px;padding:12px 16px;border:0;box-sh
 textarea#ti:focus{box-shadow:inset 0 0 0 2px var(--blue);outline:none}
 .srow{grid-template-columns:28px minmax(0,1fr)}.srow input[type=text]{grid-column:2}.srow .exi{grid-column:2}.srow .why{grid-column:2}
 .shead{display:none}
+/* Heute dran, Tagesziel, Pause, Schreibweise üben, markierte Fehlerstelle */
+.card.today .goal{margin-top:12px}.card.today .goal .bar{height:8px}.card.today .goal small{display:block;margin-top:6px;color:var(--muted,inherit)}
+.badge.calm{background:var(--paper2)}
+.pausec{text-align:center;padding:28px 16px}
+.look{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.look .ask span{font-size:1.6em;font-weight:700}
+mark.diff{background:color-mix(in srgb,#ffb703 38%,transparent);color:inherit;border-radius:4px;padding:0 1px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.memo{display:block;margin-top:4px}
+.acc .more{width:auto;padding:0 14px}
+.lphint{margin:8px 0 0}

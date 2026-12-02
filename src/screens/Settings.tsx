@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GAMES, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang } from '../state';
+import { GAMES, GOAL_DEFAULT, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang } from '../state';
 import { ask, nav, parentGate, toast } from '../ui';
 import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
@@ -44,6 +44,11 @@ export function Settings() {
         <label><input type="checkbox" role="switch" checked={d.settings.auto} onChange={e => store.update(dd => { dd.settings.auto = e.target.checked; })} /> automatisch vorlesen</label>
         <label><input type="checkbox" role="switch" checked={d.settings.slow} onChange={e => store.update(dd => { dd.settings.slow = e.target.checked; })} /> langsam sprechen</label>
       </div>
+    </section>
+    <section className="card">
+      <h3>Tagesziel</h3>
+      <p className="note" style={{ marginTop: 6 }}>Wie viele verschiedene Wörter möchtest du pro Tag richtig beantworten? Das Ziel gibt keine Punkte und kostet nichts, wenn du es einmal nicht schaffst.</p>
+      <div className="chips">{[5, 10, 20].map(n => <button key={n} className="chip" aria-pressed={(d.settings.goal || GOAL_DEFAULT) === n} onClick={() => store.update(dd => { dd.settings.goal = n; })}>{n} Wörter</button>)}</div>
     </section>
     <section className="card">
       <h3>Bessere Stimmen (auch ohne Internet)</h3>
@@ -101,7 +106,7 @@ function LrsCard() {
     {L.on && <>
       <h4>Lesen &amp; Hören</h4>
       <div className="setts">
-        {sw('readAll', 'alles vorlesen (auch deutsche Fragen und die Lösung)')}
+        {sw('readAll', 'alles vorlesen (Fragen, Aufgaben und Lösung; lange auf eine Antwort drücken liest sie vor)')}
         {sw('hideTimer', 'Uhr ausblenden')}
         {sw('readable', 'größere Abstände beim Lesen')}
         {sw('noPercent', 'Ergebnis ohne Prozent')}
