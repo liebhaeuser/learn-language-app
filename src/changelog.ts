@@ -3,6 +3,11 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.4', date: '2026-12-03', title: 'Weniger doppelt vorlesen', items: [
+    'Neue Einstellung „Lösung nach der Antwort vorlesen“: Immer, Nur bei Fehlern oder Aus. Normal ist „Nur bei Fehlern“, so hörst du nach einer richtigen Antwort nicht jedes Mal dasselbe Wort noch einmal.',
+    'Bei „Immer“ wird ein Wort nicht wiederholt, wenn du es in dieser Frage schon gehört hast.',
+    'Im Modus „Leichter lesen & schreiben“ bleibt „Immer“ voreingestellt, weil das Anhören dort beim Merken hilft. Den Lautsprecher-Knopf gibt es weiterhin bei jeder Frage.'
+  ] },
   { v: '0.3.3', date: '2026-12-03', title: 'Wörter aus Buchstaben bauen', items: [
     'Im Modus „Leichter lesen & schreiben“ baust du Wörter jetzt aus Buchstaben-Kacheln auf, statt sie frei zu tippen. Ab Stufe 3 liegen zwei Buchstaben zu viel dabei.',
     'Bei Tippaufgaben gibt es den Knopf „Leichter machen (Buchstaben)“. Er kostet nichts, die Aufgabe zählt genauso.',

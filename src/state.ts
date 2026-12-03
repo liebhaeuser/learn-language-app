@@ -22,7 +22,9 @@ export interface Lrs {
   hideTimer: boolean; readAll: boolean; readable: boolean; noPercent: boolean;
 }
 export const LRS_OFF: Lrs = { on: false, lenient: false, meaning: false, kidMayGrade: false, hideTimer: false, readAll: false, readable: false, noPercent: false };
-export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>>; lrs: Lrs; /** daily goal in words (default 10) */ goal?: number }
+export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>>; lrs: Lrs; /** daily goal in words (default 10) */ goal?: number;
+  /** read the solution aloud after an answer; unset = derived from auto / LRS readAll (see sayMode in Run.tsx) */ sayAnswer?: SayAnswer }
+export type SayAnswer = 'always' | 'wrong' | 'off';
 export interface Data {
   v: 1; points: number; demo: boolean; bookId: string; books: Book[];
   settings: Settings; sets: Record<string, LearnSet>; games: Record<string, { best: number; plays: number }>;

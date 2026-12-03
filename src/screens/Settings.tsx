@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { GAMES, GOAL_DEFAULT, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang } from '../state';
+import { sayMode } from './Run';
+import { GAMES, GOAL_DEFAULT, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang, type SayAnswer } from '../state';
 import { ask, go, nav, parentGate, toast } from '../ui';
 import { VERSION } from '../changelog';
 import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
@@ -7,6 +8,8 @@ import { audioClear } from '../lib/db';
 
 const SAMPLE: Record<SpeakLang, string> = { fr: 'Bonjour ! Je m’appelle Léa.', en: 'Hello! Nice to meet you.', de: 'Hallo! Schön, dich kennenzulernen.' };
 const LANGS: SpeakLang[] = ['fr', 'en', 'de'];
+
+const SAY: [SayAnswer, string][] = [['always', 'Immer'], ['wrong', 'Nur bei Fehlern'], ['off', 'Aus']];
 
 export function Settings() {
   const d = useData();
@@ -45,6 +48,8 @@ export function Settings() {
         <label><input type="checkbox" role="switch" checked={d.settings.auto} onChange={e => store.update(dd => { dd.settings.auto = e.target.checked; })} /> automatisch vorlesen</label>
         <label><input type="checkbox" role="switch" checked={d.settings.slow} onChange={e => store.update(dd => { dd.settings.slow = e.target.checked; })} /> langsam sprechen</label>
       </div>
+      <p className="note" style={{ marginTop: 10 }}>Lösung nach der Antwort vorlesen:</p>
+      <div className="chips" role="group" aria-label="Lösung nach der Antwort vorlesen">{SAY.map(([v, t]) => <button key={v} className="chip" aria-pressed={sayMode() === v} onClick={() => store.update(dd => { dd.settings.sayAnswer = v; })}>{t}</button>)}</div>
     </section>
     <section className="card">
       <h3>Tagesziel</h3>

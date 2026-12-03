@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { addDays, BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang } from '../state';
+import { addDays, BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
 import { addPoints, ask, nav, setGuard, toast } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
 import { check, checkLenient, deacc, markDiff, norm, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
@@ -197,6 +197,16 @@ function next(render = true) {
 }
 
 let levelBefore = 0, upBefore: string | undefined, dueBefore: string | undefined, bonus = false, overridden = false, praiseTxt = '';
+/** Effective "read the solution" setting: the learner's choice, otherwise "always" with LRS read-all,
+    "only after mistakes" with auto-read on, else off. */
+export function sayMode(): SayAnswer {
+  const st = store.get().settings;
+  return st.sayAnswer ?? (lrsOn('readAll') ? 'always' : st.auto ? 'wrong' : 'off');
+}
+/** The question in which the target word was already read aloud (so "always" doesn't repeat it). */
+let heardQ: Q | null = null;
+const noteHeard = (t: string) => { if (R && R.q && t === R.q.it.term) heardQ = R.q; };
+
 /* LRS mode: the typed answer had the right meaning but a spelling slip / the wrong article */
 let spelling = false, articleHint = false;
 function submitTyped(typed: string) {
@@ -274,8 +284,11 @@ function answer(res: CheckResult) {
   }
   praiseTxt = praiseFor({ res, lrs: store.get().settings.lrs.on, streak: ok && res === 'ok' && q.mode !== 'flash' ? R.streak : 0, miss: it.miss || 0, level: levelBefore });
   saveRun(); bump();
-  const readAll = lrsOn('readAll');
-  const spoken = store.get().settings.auto || readAll ? speak(it.term, R.lang, { slow: readAll }) : Promise.resolve();
+  // Read the solution aloud: always / only after a mistake (also "almost") / never.
+  // "Always" skips a word already heard in this question (listening, auto-read prompt), except in LRS read-all mode.
+  const readAll = lrsOn('readAll'), mode = sayMode();
+  const say = mode === 'always' ? readAll || heardQ !== q : mode === 'wrong' ? res !== 'ok' : false;
+  const spoken = say ? speak(it.term, R.lang, { slow: readAll }) : Promise.resolve();
   if (ok && !R.over && !store.get().settings.lrs.on) {
     const min = new Promise(r => setTimeout(r, q.mode === 'build' ? 1200 : 900));
     Promise.all([spoken, min]).then(() => setTimeout(() => { if (R && R.answered && R.q === q && !R.over) next(); }, 250));
@@ -317,13 +330,13 @@ function finish(full: boolean) {
   nav('result', false);
 }
 function choose(i: number) { if (!R || !R.q || R.answered) return; R.chosen = i; answer(R.q.opts![i] === R.q.ans ? 'ok' : 'no'); }
-function flip() { if (!R || !R.q) return; R.flipped = true; bump(); if (store.get().settings.auto && R.q.ansL !== 'de') void speak(R.q.ans, R.q.ansL); }
+function flip() { if (!R || !R.q) return; R.flipped = true; bump(); if (store.get().settings.auto && R.q.ansL !== 'de') { void speak(R.q.ans, R.q.ansL); noteHeard(R.q.ans); } }
 const confirmQuit = () => ask('Lerneinheit beenden? Du siehst danach dein Ergebnis.', 'Beenden', () => finish(false), 'Weiterlernen');
 
 /* ---------- Bausteine ---------- */
 const hintOf = (q: Q, typed: string) => (typed.trim() ? markDiff(typed, q.ans)?.hint : undefined);
 export function SpeakBtn({ t, l, label = 'Vorlesen' }: { t: string; l: SpeakLang; label?: string }) {
-  return <button className="ico" aria-label={label} onClick={() => speak(t, l, { slow: getLastSaid() === t })}><I.Spk /></button>;
+  return <button className="ico" aria-label={label} onClick={() => { noteHeard(t); void speak(t, l, { slow: getLastSaid() === t }); }}><I.Spk /></button>;
 }
 const fmt = (ms: number) => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
@@ -335,7 +348,7 @@ function resume() { if (R && R.paused) { R.end += Date.now() - R.paused; R.pause
 let lpT: ReturnType<typeof setTimeout> | undefined, lpFired = false;
 const lpStop = () => clearTimeout(lpT);
 const lp = (t: string, l: SpeakLang) => !lrsOn('readAll') ? {} : {
-  onPointerDown: () => { lpFired = false; clearTimeout(lpT); lpT = setTimeout(() => { lpFired = true; void speak(t, l); }, 550); },
+  onPointerDown: () => { lpFired = false; clearTimeout(lpT); lpT = setTimeout(() => { lpFired = true; noteHeard(t); void speak(t, l); }, 550); },
   onPointerUp: lpStop, onPointerLeave: lpStop, onPointerCancel: lpStop, onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault()
 };
 /** false when the click that follows a long press should be ignored */
@@ -377,8 +390,8 @@ export function Run() {
     if (!R || !q) return;
     setTyped(''); setShowWord(false);
     if (R.kind === 'spell') void speak(q.ans, q.ansL, { queue: true });
-    else if (q.mode === 'listen') void speak(q.it.term, R.lang, { queue: true });
-    else if (store.get().settings.auto && q.askL !== 'de') void speak(q.ask, q.askL, { queue: true });
+    else if (q.mode === 'listen') { void speak(q.it.term, R.lang, { queue: true }); noteHeard(q.it.term); }
+    else if (store.get().settings.auto && q.askL !== 'de') { void speak(q.ask, q.askL, { queue: true }); noteHeard(q.ask); }
     if (q.mode === 'type' && R.kind !== 'spell') setTimeout(() => tiRef.current?.focus(), 50);
   }, [q]);
   const covered = R?.kind === 'spell' && R.flipped;
@@ -424,7 +437,7 @@ export function Run() {
         <button className="btn big" id="cover" onClick={() => { r.flipped = true; bump(); }}>Abdecken und schreiben</button>
       </div>}
       {r.kind === 'spell' ? (r.flipped && <div className="ask" lang={q.askL}><span>{q.ask}</span></div>) : q.mode === 'listen'
-        ? <><div className="ask"><button className="ico big" onClick={() => speak(q.it.term, r.lang, { slow: getLastSaid() === q.it.term })}><I.Spk /><span>Nochmal anhören</span></button></div>
+        ? <><div className="ask"><button className="ico big" onClick={() => { noteHeard(q.it.term); void speak(q.it.term, r.lang, { slow: getLastSaid() === q.it.term }); }}><I.Spk /><span>Nochmal anhören</span></button></div>
           <div className="mode">Was bedeutet das?</div>
           {showWord ? <div className="ask small" lang={r.lang}><span>{q.it.term}</span></div> : <button className="btn ghost sm noaudio" onClick={() => setShowWord(true)}>Kein Ton? Wort zeigen</button>}</>
         : <div className="ask" lang={q.askL}><span>{q.ask}</span>{(q.askL !== 'de' || lrsOn('readAll')) && <SpeakBtn t={q.ask} l={q.askL} />}</div>}
