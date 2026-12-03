@@ -3,6 +3,12 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.9', date: '2026-12-03', title: 'Zwei neue Spiele', items: [
+    'Neu: Vokabel-Elfmeter (ab 250 Punkten). Oben steht ein deutsches Wort, im Tor hängen Vokabeln. Wisch den Ball ins richtige Eck oder tippe das Schild an. Bei einer falschen Antwort hält der Tormann.',
+    'Neu: Vokabel-Jagd (ab 1200 Punkten). Vor und hinter dir schweben Ballons, Seifenblasen und Sterne, am Boden liegen Geschenke, Schatzkisten und Pilze. Dreh dich mit dem Handy und tippe das Ding mit der passenden Vokabel. Mit Kamera ist dein Zimmer der Hintergrund, ohne Kamera eine Landschaft. Findest du ein Wort nicht, zeigt ein Pfeil die Richtung.',
+    'Vokabel-Elfmeter: Stadion mit Zuschauern, ein echter Fußball, Ballschatten und Konfetti bei Toren.',
+    'Im Modus „Leichter lesen & schreiben“: beim Elfmeter nur zwei Antworten, 6 Schüsse und keine Zeit pro Schuss; bei der Vokabel-Jagd kein Countdown, weniger Dinge und der Pfeil kommt früher.'
+  ] },
   { v: '0.3.8', date: '2026-12-03', title: 'Ehrlich: „sicher“ statt „gelernt“', items: [
     'Der Ring zeigt jetzt, wie sicher du die Wörter heute noch kannst. Ein Wort, das lange nicht dran war, zählt einen Schritt weniger, bis du es wieder übst. Nichts geht verloren: Sobald du es richtig beantwortest, ist der Schritt zurück.',
     'Bei den Wörtern zeigen helle Punkte, wo ein Wort nachgelassen hat. Die Beschreibung dazu sagt „bald wieder üben“.'

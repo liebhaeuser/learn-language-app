@@ -45,18 +45,20 @@ Stack: Vite + React 19 + TypeScript, vite-plugin-pwa, pnpm, GitHub Pages.
 Export/backup (JSON) and editing existing words; more items from
 the expert review in the project docs.
 
-## Parallel work with the web Claude (coordination, added 2026-12-03)
-A second Claude (claude.ai session in a cloud container) also changes this repo and
-delivers its changes as `git format-patch` files that the user applies here. To avoid
-conflicts:
-- Claude Code owns the games (`src/games/`) and commits them first, with the next
-  free version number and its own `src/changelog.ts` entry. Tell the user right
-  after committing so the web Claude can sync to your HEAD.
-- The web Claude owns the progress logic (`prog()` / "sicher" value / stars in
-  `src/state.ts`, `Home.tsx`, `Words.tsx`, `Books.tsx`). Do not change these or
-  `Run.tsx` level logic without telling the user; if you must, name the lines.
-- `package.json` version and `src/changelog.ts` are the usual conflict spots:
-  whoever commits second takes the next free version number (0.3.5 is used; the
-  web Claude plans 0.3.7 after your 0.3.6).
-- After your commit run `./tests/regression/run.sh` and report the result to the user.
-Remove this section once both sides are done.
+## Parallel work with other Claude sessions (coordination, updated 2026-12-03 14:05)
+Several Claude sessions change this repo at the same time (a claude.ai web session in a cloud
+container that delivers `git format-patch` files, plus Claude Code sessions here). They cannot
+message each other; this section is the shared channel. Read it before you commit.
+- Current HEAD: 0.3.9 (new games Vokabel-Elfmeter and Vokabel-Jagd). Versions 0.3.3 to 0.3.9
+  are taken. Whoever commits next takes 0.3.10 and adds its own `src/changelog.ts` entry on top.
+- The games (`src/games/`, the game parts of `Games.tsx` and `styles.css`) were last changed in 0.3.9;
+  check `git log` before editing them.
+- The web Claude owns the learning/progress logic: `src/state.ts` (`prog`, `sureLevel`,
+  `spaced`, `Item` fields), `Run.tsx` level and read-aloud logic, `Words.tsx`, `Home.tsx`,
+  `Books.tsx`. Please do not edit these without telling the user which lines.
+- Before committing: `git status` and `git log --oneline -3`. Commit only your own files,
+  never `git add -A` over someone else's uncommitted work. Do not use `git am --abort/--skip`,
+  `git stash drop` or `git reset --hard` while other sessions have uncommitted changes.
+- After your commit run `./tests/regression/run.sh`, then tell the user what passed.
+- Never push; the user pushes.
+Remove this section once the parallel work is finished.

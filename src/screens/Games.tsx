@@ -107,7 +107,7 @@ export function GameScreen() {
       memory: 'Decke zwei Karten auf: Findest du Wort und Übersetzung, bleiben sie offen. Als Fehlversuch zählt nur, wenn du die passende Karte schon gesehen hattest.',
       scramble: 'Tippe die Buchstabenwürfel in der richtigen Reihenfolge an. Ein Tipp auf einen gesetzten Würfel legt ihn zurück. Mit „Anhören“ hörst du das Wort.',
       penalty: 'Oben steht ein deutsches Wort. Wisch den Ball nach oben ins Eck mit der passenden Vokabel oder tippe das Schild an. Pro Tor gibt es Punkte, ab 8 von 10 Toren einen Bonus.',
-      arhunt: 'Dreh dich mit dem Handy im Kreis und tippe die Blase mit der passenden Vokabel. Findest du sie nicht, zeigt ein Pfeil die Richtung. Ohne Bewegungssensor: auf dem Bild ziehen.',
+      arhunt: 'Dreh dich mit dem Handy im Kreis: Vor und hinter dir schweben Ballons und Sterne, am Boden liegen Geschenke, Kisten und Pilze. Tippe das Ding mit der passenden Vokabel. Findest du sie nicht, zeigt ein Pfeil die Richtung. Ohne Bewegungssensor: auf dem Bild ziehen.',
       maze: 'Kippe das Handy, um die Kugel zum Feld mit der richtigen Übersetzung zu rollen. Am Computer: Pfeiltasten oder ziehen.'
     } as Record<GameId, string>)[current]}</p>
   </>;

@@ -296,3 +296,8 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .gstage .camfeed{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
 .gstage.cam>canvas{position:relative;z-index:1}
 .arhint{position:absolute;z-index:3;pointer-events:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.9);color:#3341e6;font-size:26px;box-shadow:var(--sh2)}
+.arhint[hidden]{display:none}
+.swipehint{position:absolute;z-index:3;transform:translate(-50%,-50%);pointer-events:none;font:600 15px 'Outfit Variable',Outfit,sans-serif;color:#fff;background:rgba(17,20,42,.55);padding:6px 12px;border-radius:14px;white-space:nowrap;animation:swipeup 1.4s ease-in-out infinite}
+.swipehint::before{content:'↑ '}
+@keyframes swipeup{0%{margin-top:12px;opacity:.4}50%{margin-top:-6px;opacity:1}100%{margin-top:12px;opacity:.4}}
+@media(prefers-reduced-motion:reduce){.swipehint{animation:none}}
