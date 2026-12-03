@@ -95,6 +95,7 @@ button{font:inherit;color:inherit}
 .tok:active{transform:scale(.96)}
 .built .tok{background:var(--fill);color:#fff;box-shadow:none}
 .tok.used{visibility:hidden}
+.tok.l{min-width:46px;padding:10px 12px;text-align:center}
 .fb{border-radius:18px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;animation:pop .25s ease-out}
 @keyframes pop{from{transform:translateY(6px);opacity:0}}
 .fb.ok{background:color-mix(in srgb,var(--ok) 14%,var(--paper))}.fb.no{background:color-mix(in srgb,var(--coral) 14%,var(--paper))}

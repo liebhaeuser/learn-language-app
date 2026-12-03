@@ -7,7 +7,7 @@ import { getLastSaid, noVoice, speak } from '../lib/speech';
 import * as I from '../icons';
 
 type QMode = Exclude<Mode, 'mix'>;
-interface Q { it: Item; neu?: boolean; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[] }
+interface Q { it: Item; neu?: boolean; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[]; /** single letters as tiles (reading/writing help) */ letters?: boolean }
 interface RunState {
   bookId: string; lang: Lang; pool: Item[]; all: Item[]; mode: Mode; dir: 'fd' | 'df' | 'mix';
   total: number; end: number; review: boolean; queue: Item[]; qTotal: number;
@@ -39,7 +39,7 @@ function saveRun() {
       bookId: R.bookId, pool: R.pool.map(i => i.id), mode: R.mode, dir: R.dir, total: R.total, end: R.end, review: R.review,
       queue: R.queue.map(i => i.id), qTotal: R.qTotal, n: R.n, ok: R.ok, streak: R.streak, best: R.best, pts: R.pts,
       wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null,
-      q: q ? { id: q.it.id, neu: q.neu, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool } : null
+      q: q ? { id: q.it.id, neu: q.neu, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters } : null
     }));
   } catch { /* privat-Modus o. Ä. */ }
 }
@@ -122,9 +122,40 @@ function pick(pool: Item[], avoid: Item | null): Item {
 function dueMode(it: Item, mode: Mode): Mode {
   const lv = it.level || 0;
   if (it.kind === 'sentence') return 'build';
+  if (store.get().settings.lrs.on) {   // reading/writing help: letter tiles instead of free typing, listening for variety
+    if (lv >= 3) return !noVoice(R!.lang) && Math.random() < 0.3 ? 'listen' : 'build';
+    if (lv === 2) return Math.random() < 0.5 ? 'build' : 'mc';
+    return 'mc';
+  }
   if (lv >= 3) return !noVoice(R!.lang) && Math.random() < 0.3 ? 'listen' : 'type';
   if (lv === 2) return Math.random() < 0.5 ? 'type' : 'mc';
   return mode === 'type' ? 'type' : 'mc';
+}
+/** Tiles for a sentence (words) or for a single word (letters, two extra letters from level 3 on). */
+function fillBuild(q: Q) {
+  const it = q.it, ans = q.ans.trim();
+  q.letters = it.kind === 'word' && !/\s/.test(ans) && ans.length >= 2 && ans.length <= 16;
+  q.toks = q.letters ? [...ans] : tokens(q.ans, q.ansL);
+  const p = q.toks.map((t, i) => ({ t, i }));
+  if ((it.level || 0) >= 3) {
+    if (q.letters) {
+      const have = new Set(q.toks.map(t => t.toLowerCase()));
+      const src = [...new Set([...R!.all.filter(x => x !== it).map(x => (q.ansL === 'de' ? x.tr : x.term)).join('')].filter(c => /\p{L}/u.test(c) && !have.has(c.toLowerCase())))];
+      shuffle(src).slice(0, 2).forEach(c => p.push({ t: c, i: -1 }));
+    } else {
+      const extra = R!.all.filter(x => x.kind === 'sentence' && x !== it).flatMap(x => tokens(x.term, q.ansL)).filter(t => !q.toks!.includes(t));
+      if (extra.length) p.push({ t: extra[rnd(extra.length)], i: -1 });
+    }
+  }
+  let s = shuffle(p), k = 0;
+  while (k++ < 6 && s.every((x, j) => x.i === j)) s = shuffle(p);
+  q.pool = s;
+}
+/** "Leichter machen": the child swaps a typing question for letter tiles, no penalty. */
+function easier() {
+  if (!R || !R.q || R.answered) return;
+  const q = R.q; q.mode = 'build'; fillBuild(q);
+  Object.assign(R, { built: [] }); saveRun(); bump();
 }
 function next(render = true) {
   if (!R) return;
@@ -139,6 +170,7 @@ function next(render = true) {
     if (it.kind === 'sentence') mode = lv >= 1 && Math.random() < 0.75 ? 'build' : 'flash';
     else { const opts = lv >= 2 ? mixm : mixm.filter(m => m !== 'type'); mode = opts[rnd(opts.length)]; }
   }
+  if (R.mode === 'mix' && mode === 'type' && it.kind === 'word' && R.kind !== 'spell' && store.get().settings.lrs.on && Math.random() < 0.6) mode = 'build';   // LRS: letter tiles are the default, typing the exception
   if (mode === 'listen' && noVoice(R.lang)) mode = it.kind === 'sentence' ? 'build' : 'mc';
   if (R.kind === 'due' && isNew(it)) mode = 'flash';   // new words are introduced with a card first
   else if (R.review && (mode === 'flash' || mode === 'listen')) mode = it.kind === 'sentence' ? 'build' : 'mc';
@@ -146,7 +178,7 @@ function next(render = true) {
   if (R.kind === 'spell') mode = 'type';
   if (R.kind !== 'spell') {
     if (it.kind === 'sentence' && mode === 'mc') mode = 'build';
-    if (it.kind === 'word' && mode === 'build') mode = 'mc';
+    if (it.kind === 'word' && mode === 'build' && !store.get().settings.lrs.on) mode = 'mc';
   }
   if (mode === 'listen') dir = 'fd';
   if (mode === 'build' || R.kind === 'spell') dir = 'df';
@@ -157,17 +189,7 @@ function next(render = true) {
     const others = shuffle([...new Set(R.all.filter(x => x.kind === it.kind && x !== it).map(x => x[key]))].filter(a => a !== q.ans)).slice(0, 3);
     q.opts = shuffle([q.ans, ...others]);
   }
-  if (q.mode === 'build') {
-    q.toks = tokens(q.ans, q.ansL);
-    const p = q.toks.map((t, i) => ({ t, i }));
-    if ((it.level || 0) >= 3) {
-      const extra = R.all.filter(x => x.kind === 'sentence' && x !== it).flatMap(x => tokens(x.term, q.ansL)).filter(t => !q.toks!.includes(t));
-      if (extra.length) p.push({ t: extra[rnd(extra.length)], i: -1 });
-    }
-    let s = shuffle(p), k = 0;
-    while (k++ < 6 && s.every((x, j) => x.i === j)) s = shuffle(p);
-    q.pool = s;
-  }
+  if (q.mode === 'build') fillBuild(q);
   spelling = false; articleHint = false;
   Object.assign(R, { q, answered: false, res: null, flipped: false, built: [], chosen: null });
   saveRun();
@@ -321,7 +343,7 @@ const tapped = () => { if (lpFired) { lpFired = false; return false; } return tr
 
 /** Short task instruction, read aloud on request in the reading-help mode. */
 const instruction = (q: Q, lang: Lang) => q.mode === 'listen' ? 'Was bedeutet das?' : q.mode === 'mc' ? 'Wähle die richtige Antwort.' : q.mode === 'flash' ? 'Dreh die Karte um und sag, ob du es gewusst hast.'
-  : q.mode === 'build' ? 'Baue den Satz auf ' + LANGN[lang] + '.' : q.it.kind === 'sentence' ? 'Schreibe den Satz auf ' + LANGN[lang] + '.' : 'Schreibe das Wort auf ' + LANGN[q.ansL === 'de' ? 'de' : lang] + '.';
+  : q.mode === 'build' ? (q.letters ? 'Baue das Wort aus den Buchstaben auf.' : 'Baue den Satz auf ' + LANGN[lang] + '.') : q.it.kind === 'sentence' ? 'Schreibe den Satz auf ' + LANGN[lang] + '.' : 'Schreibe das Wort auf ' + LANGN[q.ansL === 'de' ? 'de' : lang] + '.';
 
 /** Solution with the differing letters marked (not red: a hint, not a punishment). */
 function Marked({ ans, typed }: { ans: string; typed: string }) {
@@ -394,7 +416,7 @@ export function Run() {
     {r.paused ? <section className="card pausec" id="pausecard"><h2>Pause</h2><p className="note">Die Uhr steht. Weiter, wenn du bereit bist.</p><button className="btn big" onClick={resume}>Weiter</button></section> : <>
     {!lrsOn('noPercent') && <div className="meta"><span>{r.streak >= 3 ? r.streak + ' richtig in Folge' : ''}</span><span>Diese Runde: +<b id="rpts">{r.pts}</b></span></div>}
     <section className="card qcard" id="q">
-      <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.neu ? 'Neues Wort – schau es dir an' : MODES[q.mode]}{q.mode === 'build' ? ' · bau den Satz auf ' + LANGN[r.lang] : ''}
+      <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.neu ? 'Neues Wort – schau es dir an' : q.letters ? 'Buchstaben' : MODES[q.mode]}{q.mode === 'build' ? (q.letters ? ' · bau das Wort aus Buchstaben auf' : ' · bau den Satz auf ' + LANGN[r.lang]) : ''}
         {lrsOn('readAll') && <SpeakBtn t={instruction(q, r.lang)} l="de" label="Aufgabe vorlesen" />}</div>
       {r.kind === 'spell' && !r.flipped && <div className="look">
         <div className="ask" lang={q.ansL}><span>{q.ans}</span><SpeakBtn t={q.ans} l={q.ansL} /></div>
@@ -428,6 +450,7 @@ export function Run() {
             : <input ref={tiRef} id="ti" value={typed} onChange={e => setTyped(e.target.value)} disabled={r.answered} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Übersetzung" lang={q.ansL} aria-label="Antwort" />}
           <button className="btn" disabled={r.answered}>Prüfen</button>
         </form>
+        {store.get().settings.lrs.on && r.kind !== 'spell' && !q.neu && !r.answered && <button type="button" className="btn ghost sm" id="easier" onClick={easier}>Leichter machen (Buchstaben)</button>}
         {q.ansL === 'fr' && <div className="acc">{[...(lrsOn('readable') && !moreAcc ? 'éèàç' : 'éèêàâçôîûùœ')].map(c => <button key={c} type="button" disabled={r.answered} onClick={() => {
           const el = tiRef.current; if (!el) return;
           const s = el.selectionStart ?? typed.length, e2 = el.selectionEnd ?? s;
@@ -438,12 +461,12 @@ export function Run() {
 
       {q.mode === 'build' && q.pool && <>
         <div className="built" id="built">{r.built.map((k, j) =>
-          <button key={j} className="tok" disabled={r.answered} lang={q.ansL} {...lp(q.pool![k].t, q.ansL)} onClick={() => { if (tapped()) { r.built.splice(j, 1); bump(); } }}>{q.pool![k].t}</button>)}</div>
+          <button key={j} className={'tok' + (q.letters ? ' l' : '')} disabled={r.answered} lang={q.ansL} {...lp(q.pool![k].t, q.ansL)} onClick={() => { if (tapped()) { r.built.splice(j, 1); bump(); } }}>{q.pool![k].t}</button>)}</div>
         <div className="pool" id="pool">{q.pool.map((p, k) =>
-          <button key={k} className={'tok' + (r.built.includes(k) ? ' used' : '')} disabled={r.answered} tabIndex={r.built.includes(k) ? -1 : 0}
+          <button key={k} className={'tok' + (q.letters ? ' l' : '') + (r.built.includes(k) ? ' used' : '')} disabled={r.answered} tabIndex={r.built.includes(k) ? -1 : 0}
             lang={q.ansL} {...lp(p.t, q.ansL)} onClick={() => { if (tapped() && !r.built.includes(k)) { r.built.push(k); bump(); } }}>{p.t}</button>)}</div>
         <div className="acts"><button className="btn" id="bc" disabled={r.answered || r.built.length < q.toks!.length}
-          onClick={() => answer(r.built.map(k => q.pool![k].t).join(' ') === q.toks!.join(' ') ? 'ok' : 'no')}>Prüfen</button></div>
+          onClick={() => answer(r.built.map(k => q.pool![k].t).join(q.letters ? '' : ' ') === q.toks!.join(q.letters ? '' : ' ') ? 'ok' : 'no')}>Prüfen</button></div>
       </>}
 
       <div id="fb" aria-live="polite">{r.answered && <div className={'fb ' + (ok ? 'ok' : 'no')}>

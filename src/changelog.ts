@@ -3,6 +3,11 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.3', date: '2026-12-03', title: 'Wörter aus Buchstaben bauen', items: [
+    'Im Modus „Leichter lesen & schreiben“ baust du Wörter jetzt aus Buchstaben-Kacheln auf, statt sie frei zu tippen. Ab Stufe 3 liegen zwei Buchstaben zu viel dabei.',
+    'Bei Tippaufgaben gibt es den Knopf „Leichter machen (Buchstaben)“. Er kostet nichts, die Aufgabe zählt genauso.',
+    'In „Heute dran“ kommen im Lese-Schreib-Modus keine freien Tippaufgaben mehr dran, auch Stufe 5 ist über Buchstaben, Hören oder Sätze erreichbar.'
+  ] },
   { v: '0.3.2', date: '2026-12-03', title: 'Ehrlicherer Fortschritt', items: [
     'Bei „Heute dran“ kommen Wörter ab Stufe 3 jetzt als Eintippen oder Hören dran. Nur so können sie noch höher steigen. Multiple Choice schiebt den nächsten Termin nicht mehr nach hinten.',
     'Ab Stufe 3 steigt ein Wort auch beim freien Üben erst, wenn die Hälfte der Wartezeit vorbei ist. „100 % gelernt“ heißt damit wirklich: gemerkt. Das dauert etwa einen Monat statt acht Tage.',
