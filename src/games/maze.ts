@@ -2,7 +2,7 @@
    Ohne Sensor: Pfeiltasten oder mit dem Finger ziehen. */
 import type { Item } from '../state';
 import { rnd, shuffle } from '../lib/text';
-import { hudMiss, makeStage, reducedMotion, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
+import { hudMiss, keepAwake, makeStage, reducedMotion, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
 
 const LEVELS = 3;
 type Cell = { n: boolean; e: boolean; s: boolean; w: boolean; seen?: boolean };
@@ -73,6 +73,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   let level = -1, mistakes = 0, levelMist = 0, pts = 0, done = false, running = false, raf = 0, last = performance.now(), cooldown = 0;
   const log: { a: string; b: string; say: string }[] = [];
   const still = reducedMotion();
+  let wake: () => void = () => {};
   ctx.hud.innerHTML = '<div>Rolle zu: <b class="zW"></b></div><div>Level <span class="zL">1</span> / ' + levels.length + '</div>';
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
 
@@ -182,6 +183,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
       el.appendChild(n); setTimeout(() => n.remove(), 9000);
     }, 2500);
     try { await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('portrait'); } catch { /* nicht überall möglich */ }
+    if (!done) { wake(); wake = keepAwake(); } // keep the screen on while tilting
     base = null; mBase = null; sb.remove(); running = true; last = performance.now();
   };
 
@@ -234,7 +236,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     st.ren.render(st.scene, st.cam);
   }
   function end() {
-    if (done) return; done = true;
+    if (done) return; done = true; wake();
     const solved = log.length;
     ctx.finish({
       title: level >= levels.length ? 'Alle Level geschafft!' : 'Spiel beendet', points: pts,
@@ -247,7 +249,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   return {
     end,
     dispose() {
-      done = true; cancelAnimationFrame(raf);
+      done = true; cancelAnimationFrame(raf); wake();
       window.removeEventListener('deviceorientation', onOrient); window.removeEventListener('devicemotion', onMotion); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey);
       st.ren.domElement.removeEventListener('pointerdown', onPD); window.removeEventListener('pointermove', onPM); window.removeEventListener('pointerup', onPU);
       try { (screen.orientation as unknown as { unlock?: () => void }).unlock?.(); } catch { /* egal */ }

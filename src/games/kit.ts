@@ -106,3 +106,29 @@ export function floatText(stage: HTMLElement, x: number, y: number, t: string, c
   const d = document.createElement('div'); d.className = 'flt ' + cls; d.textContent = t;
   d.style.left = x + 'px'; d.style.top = y + 'px'; stage.appendChild(d); setTimeout(() => d.remove(), cls === 'no' ? 1900 : 1100);
 }
+
+/** Keeps the screen on while a game runs (Screen Wake Lock API). The browser drops the lock when the
+    page is hidden, so it is requested again when the page becomes visible. Returns a release function.
+    Without support (old browser, no HTTPS) it silently does nothing. */
+export function keepAwake(): () => void {
+  type Sentinel = { release: () => Promise<void> };
+  const wl = (navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<Sentinel> } }).wakeLock;
+  if (!wl) return () => {};
+  let lock: Sentinel | null = null, active = true;
+  const grab = async () => {
+    if (!active || lock || document.visibilityState !== 'visible') return;
+    try {
+      const l = await wl.request('screen');
+      if (!active) { l.release().catch(() => {}); return; }
+      lock = l;
+      (l as unknown as EventTarget).addEventListener('release', () => { if (lock === l) lock = null; });
+    } catch { /* denied, e.g. battery saver */ }
+  };
+  const onVis = () => { if (document.visibilityState === 'visible') grab(); };
+  document.addEventListener('visibilitychange', onVis);
+  grab();
+  return () => {
+    active = false; document.removeEventListener('visibilitychange', onVis);
+    lock?.release().catch(() => {}); lock = null;
+  };
+}

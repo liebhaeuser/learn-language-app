@@ -3,6 +3,9 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.10', date: '2026-12-03', title: 'Bildschirm bleibt an', items: [
+    'Kugel-Labyrinth: Der Bildschirm geht während des Spiels nicht mehr von selbst aus, auch wenn du länger nichts antippst und nur kippst.'
+  ] },
   { v: '0.3.9', date: '2026-12-03', title: 'Zwei neue Spiele', items: [
     'Neu: Vokabel-Elfmeter (ab 250 Punkten). Oben steht ein deutsches Wort, im Tor hängen Vokabeln. Wisch den Ball ins richtige Eck oder tippe das Schild an. Bei einer falschen Antwort hält der Tormann.',
     'Neu: Vokabel-Jagd (ab 1200 Punkten). Vor und hinter dir schweben Ballons, Seifenblasen und Sterne, am Boden liegen Geschenke, Schatzkisten und Pilze. Dreh dich mit dem Handy und tippe das Ding mit der passenden Vokabel. Mit Kamera ist dein Zimmer der Hintergrund, ohne Kamera eine Landschaft. Findest du ein Wort nicht, zeigt ein Pfeil die Richtung.',
