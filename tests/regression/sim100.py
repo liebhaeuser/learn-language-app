@@ -78,15 +78,25 @@ async def run_session(pg, maxn=90):
     m = re.search(r'(\d+)\s*%', t)
     return n, ok, (int(m.group(1)) if m else None), t[:80].replace('\n', ' | ')
 
+import datetime
+INTERVAL = [1, 1, 3, 7, 14, 30]
+def sure(i, today):
+    lv = i.get('level', 0)
+    if not lv or not i.get('due') or i['due'] >= today: return lv
+    over = (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(i['due'])).days
+    return max(0, lv - over // max(3, INTERVAL[min(5, lv)]))
+OFFSET = 0   # simulated days since the start (set in the day loop)
 def stats(d):
     b = next(x for x in d['books'] if x['id'] == BOOKID)
     its = [i for c in b['chapters'] for i in c['items']]
     prac = [i for i in its if not i.get('optional')]
-    P = lambda L: round(sum(i.get('level', 0) for i in L) / (5 * len(L)) * 100) if L else 0
+    today = (datetime.date.today() + datetime.timedelta(days=OFFSET)).isoformat()
+    P = lambda L: round(sum(sure(i, today) for i in L) / (5 * len(L)) * 100) if L else 0
     hist = [sum(1 for i in prac if i.get('level', 0) == k) for k in range(6)]
     return its, prac, P(its), P(prac), hist
 
 async def main():
+    global OFFSET
     async with async_playwright() as p:
         br = await p.chromium.launch(**LAUNCH)
         ctx = await br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
@@ -116,6 +126,7 @@ async def main():
             log('UNREACHABLE: %d optional entries count in the percentage but are never asked (max possible %d%%)' % (len(its) - len(prac), round(100 * len(prac) / len(its))))
         best = -1; stale = 0; result = None
         for dd in range(MAXDAYS):
+            OFFSET = dd
             if dd: await day(pg, dd)
             sessions = []
             if MODE == 'today':

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { book, LANGN, store, useData, type Book, type Chapter } from '../state';
+import { book, LANGN, store, sureLevel, useData, type Book, type Chapter, type Item } from '../state';
 import { ask, nav, toast } from '../ui';
 import { isSent, norm, uid } from '../lib/text';
 import { warmAudio } from '../lib/speech';
@@ -7,6 +7,8 @@ import { parseText, splitLine } from '../lib/scanParse';
 import { SpeakBtn } from './Run';
 import { scanFromFile, scanFromRows, takeOpenPaste } from './Scan';
 import * as I from '../icons';
+/** Tooltip for the level dots: how sure the word is today, and that it needs a refresh when overdue. */
+const sureTitle = (i: Item) => { const l = i.level || 0, sv = sureLevel(i); return 'Sicher: ' + sv + ' von 5' + (sv < l ? ' (zuletzt ' + l + ') – bald wieder üben' : ''); };
 
 export function Words() {
   useData();
@@ -63,7 +65,7 @@ export function Words() {
       <ul className="wl">{c.items.map(i => <li key={i.id}>
         <span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span>
         <span className="t" lang={b.lang}>{i.term}</span>
-        <span className="tr">{i.tr}{i.ex && <small className="ex" lang={b.lang}>{i.ex}</small>}<span className="lv" title={'Lernstand ' + (i.level || 0) + ' von 5'} aria-label={'Lernstand ' + (i.level || 0) + ' von 5'}>{[1, 2, 3, 4, 5].map(k => <i key={k} className={(i.level || 0) >= k ? 'on' : ''} />)}</span>{(i.miss || 0) > 0 && (i.level || 0) <= 2 && <small className="miss">schwierig · {i.miss}× falsch</small>}</span>
+        <span className="tr">{i.tr}{i.ex && <small className="ex" lang={b.lang}>{i.ex}</small>}<span className="lv" title={sureTitle(i)} aria-label={sureTitle(i)}>{[1, 2, 3, 4, 5].map(k => <i key={k} className={sureLevel(i) >= k ? 'on' : (i.level || 0) >= k ? 'fade' : ''} />)}</span>{(i.miss || 0) > 0 && (i.level || 0) <= 2 && <small className="miss">schwierig · {i.miss}× falsch</small>}</span>
         <SpeakBtn t={i.term} l={b.lang} />
         <button className="ico del" aria-label={i.term + ' löschen'} onClick={() => del(c.id, i.id)}><I.X /></button>
       </li>)}</ul>

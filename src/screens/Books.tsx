@@ -64,7 +64,7 @@ export function Books() {
           </form>
           : <div className="bookh">
             <div><b>{b.title}</b>{active && <span className="badge">aktiv</span>}
-              <small>{LANGN[b.lang]} · {b.chapters.length} Kapitel · {all.length} Einträge · {prog(all)}% gelernt</small></div>
+              <small>{LANGN[b.lang]} · {b.chapters.length} Kapitel · {all.length} Einträge · {prog(all)}% sicher</small></div>
           </div>}
         {edit !== b.id && <div className="acts">
           {active

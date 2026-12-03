@@ -124,7 +124,16 @@ export function useData(): Data {
 export const book = () => data.books.find(b => b.id === data.bookId) || data.books[0];
 export const items = (b: Book) => b.chapters.flatMap(c => c.items);
 /** Learning progress in percent; optional entries are never asked, so they don't count. */
-export const prog = (list: Item[]) => { const l = list.filter(i => !i.optional); return l.length ? Math.round(l.reduce((s, i) => s + (i.level || 0), 0) / (5 * l.length) * 100) : 0; };
+/** How "sure" a word is today: its level, minus one step for every full interval (at least 3 days) it is overdue.
+    The stored level stays untouched; the word simply shows as less sure until it is practised again. */
+export function sureLevel(it: Item, t = today()): number {
+  const lv = it.level || 0;
+  if (!lv || !it.due || it.due >= t) return lv;
+  const over = Math.round((new Date(t + 'T12:00:00').getTime() - new Date(it.due + 'T12:00:00').getTime()) / 864e5);
+  return Math.max(0, lv - Math.floor(over / Math.max(3, INTERVAL[Math.min(5, lv)])));
+}
+/** Progress in percent: the sum of the "sure" levels (optional entries don't count). */
+export const prog = (list: Item[]) => { const l = list.filter(i => !i.optional), t = today(); return l.length ? Math.round(l.reduce((s, i) => s + sureLevel(i, t), 0) / (5 * l.length) * 100) : 0; };
 /** Words the learner keeps getting wrong: answered wrong before and not yet solid. */
 export const hardItems = (b: Book) => items(b).filter(i => (i.miss || 0) > 0 && (i.level || 0) <= 2 && !(i.day === today() && (i.hits || 0) >= 2))
   .sort((x, y) => (y.miss || 0) - (x.miss || 0) || (x.level || 0) - (y.level || 0));

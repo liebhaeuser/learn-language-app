@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.8', date: '2026-12-03', title: 'Ehrlich: „sicher“ statt „gelernt“', items: [
+    'Der Ring zeigt jetzt, wie sicher du die Wörter heute noch kannst. Ein Wort, das lange nicht dran war, zählt einen Schritt weniger, bis du es wieder übst. Nichts geht verloren: Sobald du es richtig beantwortest, ist der Schritt zurück.',
+    'Bei den Wörtern zeigen helle Punkte, wo ein Wort nachgelassen hat. Die Beschreibung dazu sagt „bald wieder üben“.'
+  ] },
   { v: '0.3.7', date: '2026-12-03', title: 'Jedes Wort einmal hören', items: [
     'Bei eingeschaltetem Vorlesen hörst du bei jeder Aufgabe das richtige Wort einmal, auch wenn du die richtige Antwort wählst (zum Beispiel bei Multiple Choice von Deutsch nach Englisch oder Französisch). Wurde das Wort schon als Frage vorgelesen, kommt es nicht noch einmal.',
     'In den Einstellungen kannst du das unter „Lösung nach der Antwort vorlesen“ auf „Nur bei Fehlern“ oder „Aus“ ändern.'

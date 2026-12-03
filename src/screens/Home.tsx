@@ -45,7 +45,7 @@ export function Home() {
       </div>
       {lrs && d.settings.lrs.noPercent
         ? <div className="ring" style={{ ['--p' as string]: tp }} aria-label={practised + ' Wörter geübt'}><b>{practised}<small>Wörter geübt</small></b></div>
-        : <div className="ring" style={{ ['--p' as string]: tp }} aria-label={tp + ' Prozent gelernt'}><b>{tp}%<small>gelernt</small></b></div>}
+        : <div className="ring" style={{ ['--p' as string]: tp }} aria-label={tp + ' Prozent sicher'}><b>{tp}%<small>sicher</small></b></div>}
     </section>
     {d.seen !== VERSION && <section className="card newv" id="newv"><div><b>Neu in Version {VERSION}</b><small>{CHANGELOG[0].title}</small></div><button className="btn sm" onClick={() => go('news')}>Ansehen</button></section>}
     {spell.length > 0 && <section className="card spellc" id="spellcard">
@@ -68,7 +68,7 @@ export function Home() {
       return <button key={c.id} className="ch" onClick={() => c.items.length ? startRun(c.items.slice()) : nav('words')}>
         <div className="chh"><b>{c.title}</b><span>{c.items.length}</span></div>
         <div className="bar"><i style={{ width: p + '%' }} /></div>
-        <small>{c.items.length ? (calm ? c.items.filter(i => (i.level || 0) >= 1).length + ' von ' + c.items.length + ' geübt' : p + '% gelernt') + ' · antippen zum Üben' : 'noch leer – Vokabeln hinzufügen'}</small>
+        <small>{c.items.length ? (calm ? c.items.filter(i => (i.level || 0) >= 1).length + ' von ' + c.items.length + ' geübt' : p + '% sicher') + ' · antippen zum Üben' : 'noch leer – Vokabeln hinzufügen'}</small>
       </button>;
     })}</div>
     <div className="row2">
