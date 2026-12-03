@@ -17,7 +17,7 @@ res=[]
 def ok(n,c,x=''): res.append(('PASS' if c else 'FAIL')+' '+n+(' '+str(x) if x!='' else ''))
 def slip(w):
   # one realistic slip in the last word (drop a letter or double one)
-  w=w.rstrip('.!?'); parts=w.split(' '); x=parts[-1]
+  w=w.rstrip('.!? '); parts=w.split(' '); x=parts[-1]
   x = x[:-1] if len(x)>4 else x+x[-1]
   parts[-1]=x; return ' '.join(parts)
 async def main():

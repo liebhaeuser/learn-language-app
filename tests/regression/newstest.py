@@ -7,7 +7,7 @@ async def m():
         ctx, pg, errs = await newpage(b, lrs=False)
         ok('N1 neue Installation: kein Neu-Hinweis', await pg.locator('#newv').count()==0)
         await pg.goto(BASE+'#settings'); await pg.wait_for_timeout(300)
-        ok('N2 Version in Einstellungen', 'Version 0.3.8' in await pg.inner_text('main'))
+        ok('N2 Version in Einstellungen', 'Version 0.3.9' in await pg.inner_text('main'))
         # simulate existing user without "seen"
         await pg.wait_for_timeout(500)
         await pg.evaluate("""() => new Promise(res => { const r = indexedDB.open('vokabeltraining', 1); r.onsuccess = () => { const tx = r.result.transaction('kv','readwrite'); const s = tx.objectStore('kv'); const g = s.get('data'); g.onsuccess = () => { const d = g.result; delete d.seen; s.put(d,'data'); tx.oncomplete = () => res(); }; }; })""")
@@ -15,7 +15,7 @@ async def m():
         ok('N3 bestehender Nutzer: Hinweis "Neu in Version"', await pg.locator('#newv').count()==1, await pg.locator('#newv').inner_text() if await pg.locator('#newv').count() else '')
         await pg.click('#newv button'); await pg.wait_for_timeout(300)
         t = await pg.inner_text('main')
-        ok('N4 Seite zeigt 10 Versionen', all(v in t for v in ['0.3.8','0.3.7','0.3.5','0.3.4','0.3.3','0.3.2','0.3.1','0.3.0','0.2.0','0.1.0']) and 'Fehler' in t)
+        ok('N4 Seite zeigt 11 Versionen', all(v in t for v in ['0.3.9','0.3.8','0.3.7','0.3.5','0.3.4','0.3.3','0.3.2','0.3.1','0.3.0','0.2.0','0.1.0']) and 'Fehler' in t)
         await pg.reload(); await pg.wait_for_timeout(600)
         ok('N5 Neuladen bleibt auf der Seite', 'Was ist neu?' in await pg.inner_text('main'))
         await pg.goto(BASE+'#home'); await pg.wait_for_timeout(400)

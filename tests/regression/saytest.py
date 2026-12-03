@@ -28,6 +28,17 @@ async def one(pg, correct, prompt=False):
     await advance(pg)
     return n
 
+
+async def word_run(pg, dirn):
+    """Start a multiple choice run whose first question is a single word (sentence questions are always asked
+    in German, so the foreign prompt is not read aloud there and the answer rightly is)."""
+    for _ in range(8):
+        await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn=dirn)
+        await pg.wait_for_timeout(150)
+        ask = (await pg.inner_text('.ask')).strip().split('\n')[0].strip()
+        if not ask.endswith(('.', '?', '!')): return
+        await quit_run(pg)
+
 async def pick(pg, label):
     await pg.goto(BASE + '#settings'); await pg.wait_for_timeout(300)
     await pg.click(f'{GRP} .chip:has-text("{label}")'); await pg.wait_for_timeout(200)
@@ -42,7 +53,7 @@ async def m():
         await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn='Deutsch → Englisch')
         ok('S1b Standard, Deutsch → Englisch: richtige Antwort wird vorgelesen', await one(pg, True) == 1)
         await quit_run(pg)
-        await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn='Englisch → Deutsch')
+        await word_run(pg, 'Englisch → Deutsch')
         r1c = await one(pg, True, True); ok('S1c Standard, Englisch → Deutsch: Wort nur einmal (schon als Frage gehört)', r1c == 0, r1c)
         await quit_run(pg)
         await pick(pg, 'Nur bei Fehlern')
@@ -56,7 +67,7 @@ async def m():
         await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn='Deutsch → Englisch')
         ok('S4 immer: richtig → Lösung vorgelesen', await one(pg, True) == 1)
         await quit_run(pg)
-        await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn='Englisch → Deutsch')
+        await word_run(pg, 'Englisch → Deutsch')
         ok('S5 immer: Wort schon als Frage gehört → nicht nochmal', await one(pg, True, True) == 0)
         await quit_run(pg)
 
