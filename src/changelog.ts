@@ -3,6 +3,17 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.6', date: '2026-12-03', title: 'Fairere Spiele', items: [
+    'Kugel-Labyrinth: Die Antwortfelder liegen immer in Sackgassen, du musst nie über eine falsche Antwort rollen. Nach einer falschen Antwort rollt die Kugel nur ein Feld zurück, nicht mehr an den Start. Die Schilder sind größer.',
+    'Die Spiele nehmen jetzt vor allem Wörter, die du schon geübt hast. Wörter mit gleicher Übersetzung kommen nicht mehr zusammen vor, damit eine richtige Antwort nie als falsch zählt.',
+    'Buchstabensalat: Richtig gelegte Buchstaben bleiben nach einem Fehlversuch liegen. Neuer Knopf „Anhören“. Lange Wörter passen jetzt in zwei Reihen, und Großschreibung (Monday, English) bleibt erhalten.',
+    'Memory: Als Fehlversuch zählt nur noch, wenn du die passende Karte schon gesehen hattest. Größere Schrift auf den Karten und eine neue Rückseite mit Sprechblase.',
+    'Buchstabensalat: Die Würfel sind jetzt bunte Bausteine mit runden Kanten.',
+    'Luftballons: Die Zeit läuft nicht weiter, wenn die App im Hintergrund ist. Ab 50 % richtigen Tipps gibt es schon 2 Punkte pro Treffer.',
+    'Lange Wörter auf Karten, Ballons und Schildern werden auf zwei Zeilen verteilt statt winzig klein.',
+    'Im Modus „Leichter lesen & schreiben“: deutsche Wörter werden vorgelesen, Luftballons ohne Countdown und langsamer, Memory mit 4 Paaren, im Buchstabensalat steht der erste Buchstabe schon da.',
+    'Buchstabensalat: Ein schneller Extra-Tipp nach dem letzten Buchstaben zählt das Wort nicht mehr doppelt.'
+  ] },
   { v: '0.3.5', date: '2026-12-03', title: 'Ein Fehler ist kein Drama', items: [
     'Ein einzelner Fehler bei einem Wort ab Stufe 2 kostet keine Stufe mehr. Das Wort kommt morgen wieder dran. Erst ein zweiter Fehler innerhalb einer Woche setzt es eine Stufe zurück.',
     'Im Modus „Leichter lesen & schreiben“ bekommst du automatisch Buchstaben-Kacheln, wenn ein Wort beim Tippen zweimal nicht geklappt hat.'

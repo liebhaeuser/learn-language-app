@@ -3,7 +3,11 @@ import type { Item, Lang } from '../state';
 
 export type T3 = typeof import('three');
 export interface Summary { title: string; stats: [string, string | number][]; text?: string; list?: { a: string; b: string; say?: string }[]; points: number }
-export interface GameCtx { words: Item[]; lang: Lang; say: (t: string) => void; finish: (s: Summary) => void; hud: HTMLElement }
+/** LRS helpers for the games: calm = no error counters/percentages, readAll = read German prompts aloud,
+    noTimer = no visible countdown and a slower pace, easier = fewer items and small head starts. */
+export interface GameEase { calm: boolean; readAll: boolean; noTimer: boolean; easier: boolean }
+export const EASE_OFF: GameEase = { calm: false, readAll: false, noTimer: false, easier: false };
+export interface GameCtx { words: Item[]; lang: Lang; say: (t: string) => void; sayDe: (t: string) => void; finish: (s: Summary) => void; hud: HTMLElement; ease: GameEase }
 export interface GameApi { end: () => void; dispose: () => void }
 
 export interface Stage {
@@ -36,14 +40,40 @@ export function makeStage(T: T3, el: HTMLElement): Stage {
   return st;
 }
 
-/** Text als Textur (für Ballons, Karten, Würfel, Ziele). */
+/** Text as a texture (balloons, cards, cubes, goals). Long text wraps onto two lines instead of
+    shrinking until it's unreadable; the font only shrinks as far as it must. */
 export function textTexture(T: T3, text: string, o: { w?: number; h?: number; bg?: string; fg?: string; font?: number; radius?: number; weight?: number } = {}) {
   const w = o.w ?? 512, h = o.h ?? 128, c = document.createElement('canvas');
   c.width = w; c.height = h;
-  const x = c.getContext('2d')!;
-  let fs = o.font ?? Math.round(h * 0.42);
-  x.font = `${o.weight ?? 600} ${fs}px 'Inter Variable', Inter, system-ui, sans-serif`;
-  while (x.measureText(text).width > w * 0.88 && fs > 14) { fs -= 2; x.font = `${o.weight ?? 600} ${fs}px 'Inter Variable', Inter, system-ui, sans-serif`; }
+  const x = c.getContext('2d')!, maxW = w * 0.88, fs0 = o.font ?? Math.round(h * 0.42);
+  const setF = (fs: number) => { x.font = `${o.weight ?? 600} ${fs}px 'Inter Variable', Inter, system-ui, sans-serif`; };
+  const fits = (lines: string[], fs: number) => { setF(fs); return lines.every(l => x.measureText(l).width <= maxW) && lines.length * fs * 1.15 <= h * 0.92; };
+  // balanced splits into 2 (or 3 on tall textures like cards) lines: the longer line as short as possible
+  const words = text.split(/\s+/), maxLines = h > w ? 3 : 2;
+  setF(fs0);
+  const widest = (l: string[]) => Math.max(...l.map(t => x.measureText(t).width));
+  const splits: string[][] = [];
+  if (words.length > 1) {
+    let best: string[] | null = null;
+    for (let i = 1; i < words.length; i++) { const l = [words.slice(0, i).join(' '), words.slice(i).join(' ')]; if (!best || widest(l) < widest(best)) best = l; }
+    splits.push(best!);
+  }
+  if (maxLines === 3 && words.length > 2) {
+    let best: string[] | null = null;
+    for (let i = 1; i < words.length - 1; i++) for (let j = i + 1; j < words.length; j++) {
+      const l = [words.slice(0, i).join(' '), words.slice(i, j).join(' '), words.slice(j).join(' ')];
+      if (!best || widest(l) < widest(best)) best = l;
+    }
+    splits.push(best!);
+  }
+  let lines = [text], fs = fs0;
+  while (fs > 14 && !fits(lines, fs)) {
+    // wrap onto one more line as soon as the text would have to shrink below ~75 % of the wanted size
+    const next = splits.find(l => l.length === lines.length + 1);
+    if (next && fs < fs0 * 0.75) { lines = next; fs = Math.min(fs0, Math.floor(h * 0.92 / (lines.length * 1.15))); continue; }
+    fs -= 2;
+  }
+  setF(fs);
   if (o.bg) {
     const r = o.radius ?? h / 2;
     x.fillStyle = o.bg; x.beginPath();
@@ -51,7 +81,8 @@ export function textTexture(T: T3, text: string, o: { w?: number; h?: number; bg
     x.lineTo(r, h); x.quadraticCurveTo(0, h, 0, h - r); x.lineTo(0, r); x.quadraticCurveTo(0, 0, r, 0); x.fill();
   }
   x.fillStyle = o.fg ?? '#11142a'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(text, w / 2, h / 2 + fs * 0.04);
+  const lh = fs * 1.15;
+  lines.forEach((l, i) => x.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * lh + fs * 0.04));
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
   return t;
@@ -65,8 +96,13 @@ export function pick(T: T3, st: Stage, e: PointerEvent, objs: import('three').Ob
   return ray.intersectObjects(objs, false)[0] || null;
 }
 export const vibrate = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* egal */ } };
+/** Short shake on a HUD box after a wrong answer; the class is removed again so the box returns to normal. */
+export function hudMiss(box: HTMLElement) {
+  box.classList.remove('gmiss'); void box.offsetWidth; box.classList.add('gmiss');
+  setTimeout(() => box.classList.remove('gmiss'), 700);
+}
 export const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 export function floatText(stage: HTMLElement, x: number, y: number, t: string, cls: 'ok' | 'no') {
   const d = document.createElement('div'); d.className = 'flt ' + cls; d.textContent = t;
-  d.style.left = x + 'px'; d.style.top = y + 'px'; stage.appendChild(d); setTimeout(() => d.remove(), 1100);
+  d.style.left = x + 'px'; d.style.top = y + 'px'; stage.appendChild(d); setTimeout(() => d.remove(), cls === 'no' ? 1900 : 1100);
 }

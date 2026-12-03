@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { book, GAME_PTS_PER_DAY, GAMES, items, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
+import { book, GAME_PTS_PER_DAY, GAMES, gameWords, lrsOn, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
 import { addGamePoints, nav, parentGate, setGuard, toast } from '../ui';
 import { speak } from '../lib/speech';
 import { SpeakBtn } from './Run';
@@ -14,9 +14,11 @@ const RUNNERS: Record<GameId, () => Promise<(T: T3, el: HTMLElement, ctx: GameCt
   balloons: () => import('../games/balloons').then(m => m.runBalloons),
   memory: () => import('../games/memory').then(m => m.runMemory),
   scramble: () => import('../games/scramble').then(m => m.runScramble),
-  maze: () => import('../games/maze').then(m => m.runMaze)
+  maze: () => import('../games/maze').then(m => m.runMaze),
+  penalty: () => import('../games/penalty').then(m => m.runPenalty),
+  arhunt: () => import('../games/arhunt').then(m => m.runArHunt)
 };
-const MIN_WORDS: Record<GameId, number> = { balloons: 4, memory: 4, scramble: 3, maze: 3 };
+const MIN_WORDS: Record<GameId, number> = { balloons: 4, memory: 4, scramble: 3, maze: 3, penalty: 3, arhunt: 4 };
 
 export function Games() {
   const d = useData();
@@ -52,7 +54,7 @@ export function GameScreen() {
   const [run, setRun] = useState(0);
   const sumRef = useRef<Summary | null>(null);
   const b = book(), meta = GAMES.find(g => g.id === current)!;
-  const words = items(b).filter(i => i.kind === 'word' && !i.optional);
+  const words = gameWords(b);
 
   useEffect(() => {
     if (!unlocked(meta)) { nav('games', false); return; }
@@ -65,6 +67,8 @@ export function GameScreen() {
       api.current = runner(T, stage.current, {
         words, lang: b.lang, hud: hud.current,
         say: t => { void speak(t, b.lang as SpeakLang); },
+        sayDe: t => { if (lrsOn('readAll')) void speak(t, 'de', { slow: true }); },
+        ease: { calm: lrsOn('noPercent'), readAll: lrsOn('readAll'), noTimer: lrsOn('hideTimer'), easier: lrsOn('readable') },
         finish: s0 => {
           // game points count only up to a daily limit, so playing can't replace learning
           const got = addGamePoints(s0.points);
@@ -74,7 +78,7 @@ export function GameScreen() {
             text: (s0.text ? s0.text + ' ' : '') + 'Aus Spielen zählen höchstens ' + GAME_PTS_PER_DAY + ' Punkte pro Tag – für heute ist das Limit erreicht. Punkte gibt es weiter beim Lernen.'
           };
           sumRef.current = s; setSum(s);
-          store.update(dd => { const g = dd.games[current] || { best: 0, plays: 0 }; g.plays++; g.best = Math.max(g.best, s.points); dd.games[current] = g; });
+          store.update(dd => { const g = dd.games[current] || { best: 0, plays: 0 }; g.plays++; g.best = Math.max(g.best, s0.points); dd.games[current] = g; });
         }
       });
     })().catch(() => { if (alive) setErr(!document.createElement('canvas').getContext('webgl') ? 'Dieser Browser kann keine 3D-Grafik anzeigen.' : 'Das Spiel konnte nicht geladen werden. Beim ersten Mal braucht es Internet.'); });
@@ -92,16 +96,18 @@ export function GameScreen() {
         <div className="stats">{sum.stats.map(([l, v]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>
         {sum.text && <p>{sum.text}</p>}
         {sum.list && sum.list.length > 0 && <>
-          <h3>{current === 'balloons' ? 'Verwechselt' : 'Wörter in diesem Spiel'}</h3>
+          <h3>{['balloons', 'penalty', 'arhunt'].includes(current) ? 'Verwechselt' : 'Wörter in diesem Spiel'}</h3>
           <ul className="wl">{sum.list.map((x, i) => <li key={i}><span className="t" lang={b.lang}>{x.a}</span><span className="tr">{x.b}</span>{x.say && <SpeakBtn t={x.say} l={b.lang} />}</li>)}</ul>
         </>}
         <div className="acts" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => setRun(r => r + 1)}>Nochmal</button><button className="btn ghost" onClick={() => nav('games')}>Zu den Spielen</button></div>
       </div></div>}
     </div>
     <p className="ghint">{({
-      balloons: 'Ein deutsches Wort steht oben – tippe den Ballon mit der passenden Vokabel. Ab 70 % richtigen Treffern gibt es 5 Punkte pro Treffer.',
-      memory: 'Decke zwei Karten auf: Findest du Wort und Übersetzung, bleiben sie offen. Weniger Fehlversuche bringen mehr Punkte.',
-      scramble: 'Tippe die Buchstabenwürfel in der richtigen Reihenfolge an. Ein Tipp auf einen gesetzten Würfel legt ihn zurück.',
+      balloons: 'Ein deutsches Wort steht oben – tippe den Ballon mit der passenden Vokabel. Pro Treffer gibt es 5 Punkte, wenn 70 % deiner Tipps richtig sind, sonst 2 Punkte (ab 50 %).',
+      memory: 'Decke zwei Karten auf: Findest du Wort und Übersetzung, bleiben sie offen. Als Fehlversuch zählt nur, wenn du die passende Karte schon gesehen hattest.',
+      scramble: 'Tippe die Buchstabenwürfel in der richtigen Reihenfolge an. Ein Tipp auf einen gesetzten Würfel legt ihn zurück. Mit „Anhören“ hörst du das Wort.',
+      penalty: 'Oben steht ein deutsches Wort. Wisch den Ball nach oben ins Eck mit der passenden Vokabel oder tippe das Schild an. Pro Tor gibt es Punkte, ab 8 von 10 Toren einen Bonus.',
+      arhunt: 'Dreh dich mit dem Handy im Kreis und tippe die Blase mit der passenden Vokabel. Findest du sie nicht, zeigt ein Pfeil die Richtung. Ohne Bewegungssensor: auf dem Bild ziehen.',
       maze: 'Kippe das Handy, um die Kugel zum Feld mit der richtigen Übersetzung zu rollen. Am Computer: Pfeiltasten oder ziehen.'
     } as Record<GameId, string>)[current]}</p>
   </>;

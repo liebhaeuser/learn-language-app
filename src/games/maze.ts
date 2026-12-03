@@ -2,7 +2,7 @@
    Ohne Sensor: Pfeiltasten oder mit dem Finger ziehen. */
 import type { Item } from '../state';
 import { rnd, shuffle } from '../lib/text';
-import { makeStage, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
+import { hudMiss, makeStage, reducedMotion, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
 
 const LEVELS = 3;
 type Cell = { n: boolean; e: boolean; s: boolean; w: boolean; seen?: boolean };
@@ -32,6 +32,33 @@ function distances(g: Cell[][], sc: number, sr: number) {
   return d;
 }
 
+/* Pick goal cells only in dead ends. The maze is a tree (exactly one path between two cells),
+   so a dead end never lies on the way to another cell: the ball can always reach the right
+   answer without rolling over a wrong one. Prefer far-away, well-spread dead ends. */
+function pickGoals(g: Cell[][], n: number): [number, number][] {
+  const rows = g.length, cols = g[0].length, d = distances(g, 0, rows - 1), ends: [number, number, number][] = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const cell = g[r][c], open = +!cell.n + +!cell.e + +!cell.s + +!cell.w;
+    if (open === 1 && !(c === 0 && r === rows - 1)) ends.push([c, r, d[r][c]]);
+  }
+  ends.sort((a, b) => b[2] - a[2]);
+  for (const [gap, minDist] of [[3, 3], [2, 3], [1, 1]]) {
+    const picks: [number, number][] = [];
+    for (const [c, r, dist] of ends) {
+      if (dist < minDist) continue; // not right next to the start
+      if (picks.every(([pc, pr]) => Math.abs(pc - c) + Math.abs(pr - r) >= gap)) picks.push([c, r]);
+      if (picks.length === n) return picks;
+    }
+  }
+  return [];
+}
+function mazeWithGoals(cols: number, rows: number, n: number) {
+  for (let i = 0; ; i++) {
+    const g = makeMaze(cols, rows), picks = pickGoals(g, n);
+    if (picks.length === n || i > 200) return { g, picks };
+  }
+}
+
 export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const st = makeStage(T, el);
   st.cam.position.set(0, -2.2, 10); st.cam.lookAt(0, 0, 0);
@@ -40,11 +67,12 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const wallMat = new T.MeshStandardMaterial({ color: 0x4353ff, roughness: 0.6 }), floorMat = new T.MeshStandardMaterial({ color: 0xf4f5ff, roughness: 0.9 });
   const ballMat = new T.MeshStandardMaterial({ color: 0xff5a4e, roughness: 0.25, metalness: 0.2 });
   let walls: { x0: number; y0: number; x1: number; y1: number }[] = [];
-  let goals: { x: number; y: number; it: Item; ok: boolean; ring: import('three').Mesh }[] = [];
+  let goals: { x: number; y: number; it: Item; ok: boolean; ring: import('three').Mesh; back: { x: number; y: number }; off?: boolean }[] = [];
   let ball: import('three').Mesh | null = null, cs = 1, br = 0.2, startPos = { x: 0, y: 0 };
   const pos = { x: 0, y: 0 }, vel = { x: 0, y: 0 }, tilt = { x: 0, y: 0 }, keys = { x: 0, y: 0 };
   let level = -1, mistakes = 0, levelMist = 0, pts = 0, done = false, running = false, raf = 0, last = performance.now(), cooldown = 0;
   const log: { a: string; b: string; say: string }[] = [];
+  const still = reducedMotion();
   ctx.hud.innerHTML = '<div>Rolle zu: <b class="zW"></b></div><div>Level <span class="zL">1</span> / ' + levels.length + '</div>';
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
 
@@ -53,7 +81,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     walls = []; goals = []; lastSize = { w: st.vw, h: st.vh };
     const portrait = st.vw < st.vh, cols = portrait ? 5 : 7, rows = portrait ? 7 : 5;
     cs = Math.min((st.vw - 0.6) / cols, (st.vh - 2.2) / rows); br = cs * 0.2;
-    const g = makeMaze(cols, rows), W = cols * cs, H = rows * cs, t = cs * 0.12, oy = -0.4;
+    const { g, picks } = mazeWithGoals(cols, rows, 3), W = cols * cs, H = rows * cs, t = cs * 0.12, oy = -0.4;
     const cx = (c: number) => (c - (cols - 1) / 2) * cs, cy = (r: number) => ((rows - 1) / 2 - r) * cs + oy;
     const floor = new T.Mesh(new T.BoxGeometry(W + t, H + t, 0.2), floorMat); floor.position.set(0, oy, -0.1); board.add(floor);
     const addWall = (x0: number, y0: number, x1: number, y1: number) => {
@@ -68,21 +96,18 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
       if (r === rows - 1 && cell.s) addWall(L - t / 2, B - t / 2, R + t / 2, B + t / 2);
       if (c === cols - 1 && cell.e) addWall(R - t / 2, B - t / 2, R + t / 2, Tp + t / 2);
     }
-    // Ziele: drei weit entfernte Felder
-    const d = distances(g, 0, rows - 1), all: [number, number, number][] = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) all.push([c, r, d[r][c]]);
-    all.sort((a, b) => b[2] - a[2]);
-    const picks: [number, number][] = [];
-    for (const [c, r] of all) { if (picks.every(([pc, pr]) => Math.abs(pc - c) + Math.abs(pr - r) >= 3)) picks.push([c, r]); if (picks.length === 3) break; }
     const it = levels[level];
     const opts = shuffle([it, ...shuffle(ctx.words.filter(w => w !== it && w.term !== it.term)).slice(0, picks.length - 1)]);
     picks.forEach(([c, r], i) => {
       const o = opts[i]; if (!o) return;
       const ring = new T.Mesh(new T.CircleGeometry(cs * 0.4, 32), new T.MeshBasicMaterial({ color: 0xffd166 }));
       ring.position.set(cx(c), cy(r), 0.01); board.add(ring);
-      const lb = new T.Mesh(new T.PlaneGeometry(cs * 1.6, cs * 0.42), new T.MeshBasicMaterial({ map: textTexture(T, o.term, { bg: 'rgba(255,255,255,.95)', w: 512, h: 136 }), transparent: true }));
-      lb.position.set(cx(c), cy(r) + cs * 0.02, cs * 0.5); board.add(lb);
-      goals.push({ x: cx(c), y: cy(r), it: o, ok: o === it, ring });
+      // bigger sign, set above the ring so the ball stays visible when it rolls in
+      const lb = new T.Mesh(new T.PlaneGeometry(cs * 1.5, cs * 0.62), new T.MeshBasicMaterial({ map: textTexture(T, o.term, { bg: 'rgba(255,255,255,.95)', w: 512, h: 212 }), transparent: true }));
+      lb.position.set(cx(c), cy(r) + cs * 0.5, cs * 0.55); board.add(lb);
+      // the one open neighbour of the dead end: after a wrong answer the ball goes back there, not to the start
+      const cell = g[r][c], [bc, br2] = !cell.n ? [c, r - 1] : !cell.e ? [c + 1, r] : !cell.s ? [c, r + 1] : [c - 1, r];
+      goals.push({ x: cx(c), y: cy(r), it: o, ok: o === it, ring, back: { x: cx(bc), y: cy(br2) } });
     });
     ball = new T.Mesh(new T.SphereGeometry(br, 24, 16), ballMat);
     startPos = { x: cx(0), y: cy(rows - 1) }; resetBall(); board.add(ball);
@@ -91,7 +116,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   function nextLevel() {
     level++; levelMist = 0;
     if (level >= levels.length) return end();
-    const it = levels[level]; $('.zW').textContent = it.tr; $('.zL').textContent = String(level + 1);
+    const it = levels[level]; $('.zW').textContent = it.tr; $('.zL').textContent = String(level + 1); ctx.sayDe(it.tr);
     build();
   }
   let lastSize = { w: 0, h: 0 };
@@ -184,23 +209,24 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
       for (let i = 0; i < 4; i++) { pos.x += vel.x * dt / 4; pos.y += vel.y * dt / 4; collide(); }
       ball.position.set(pos.x, pos.y, br);
       ball.rotation.x -= vel.y * dt / br; ball.rotation.y += vel.x * dt / br;
-      board.rotation.x = -ay * 0.12; board.rotation.y = ax * 0.12;
+      if (!still) { board.rotation.x = -ay * 0.12; board.rotation.y = ax * 0.12; }
       cooldown = Math.max(0, cooldown - dt);
       for (const g of goals) {
-        if (cooldown > 0 || Math.hypot(pos.x - g.x, pos.y - g.y) > cs * 0.3) continue;
+        if (g.off || cooldown > 0 || Math.hypot(pos.x - g.x, pos.y - g.y) > cs * 0.3) continue;
         const it = levels[level];
         if (g.ok) {
           const p = levelMist ? 2 : 5; pts += p; vibrate(40); ctx.say(it.term);
           log.push({ a: it.term, b: it.tr + (levelMist ? ' – mit ' + levelMist + ' Fehlversuch' + (levelMist > 1 ? 'en' : '') : ''), say: it.term });
           (g.ring.material as import('three').MeshBasicMaterial).color.set(0x3ddc97);
-          running = false; setTimeout(() => { running = true; nextLevel(); }, 900);
+          running = false; setTimeout(() => { if (done) return; running = true; nextLevel(); }, 900);
         } else {
-          mistakes++; levelMist++; vibrate([70, 50, 70]); cooldown = 1;
+          // a wrong field counts once per level; rolling in again after that does nothing
+          mistakes++; levelMist++; vibrate([70, 50, 70]); cooldown = 1; g.off = true;
           (g.ring.material as import('three').MeshBasicMaterial).color.set(0xff8a80);
-          const hb = $('.zW').parentElement!; hb.classList.remove('miss'); void hb.offsetWidth; hb.classList.add('miss');
-          hb.dataset.hint = g.it.term + ' heißt „' + g.it.tr + '“';
-          const n = document.createElement('div'); n.className = 'flt no'; n.textContent = g.it.term + ' = ' + g.it.tr; n.style.left = '50%'; n.style.top = '45%'; el.appendChild(n); setTimeout(() => n.remove(), 1400);
-          resetBall();
+          hudMiss($('.zW').parentElement!);
+          const n = document.createElement('div'); n.className = 'flt no'; n.textContent = g.it.term + ' = ' + g.it.tr; n.style.left = '50%'; n.style.top = '45%'; el.appendChild(n); setTimeout(() => n.remove(), 1900);
+          ctx.say(g.it.term);
+          pos.x = g.back.x; pos.y = g.back.y; vel.x = vel.y = 0; ball.position.set(pos.x, pos.y, br);
         }
         break;
       }

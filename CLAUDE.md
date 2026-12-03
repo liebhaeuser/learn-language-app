@@ -44,3 +44,19 @@ Stack: Vite + React 19 + TypeScript, vite-plugin-pwa, pnpm, GitHub Pages.
 ## Next ideas
 Export/backup (JSON) and editing existing words; more items from
 the expert review in the project docs.
+
+## Parallel work with the web Claude (coordination, added 2026-12-03)
+A second Claude (claude.ai session in a cloud container) also changes this repo and
+delivers its changes as `git format-patch` files that the user applies here. To avoid
+conflicts:
+- Claude Code owns the games (`src/games/`) and commits them first, with the next
+  free version number and its own `src/changelog.ts` entry. Tell the user right
+  after committing so the web Claude can sync to your HEAD.
+- The web Claude owns the progress logic (`prog()` / "sicher" value / stars in
+  `src/state.ts`, `Home.tsx`, `Words.tsx`, `Books.tsx`). Do not change these or
+  `Run.tsx` level logic without telling the user; if you must, name the lines.
+- `package.json` version and `src/changelog.ts` are the usual conflict spots:
+  whoever commits second takes the next free version number (0.3.5 is used; the
+  web Claude plans 0.3.7 after your 0.3.6).
+- After your commit run `./tests/regression/run.sh` and report the result to the user.
+Remove this section once both sides are done.

@@ -1,7 +1,7 @@
 /* Luftballons: Ballons mit Vokabeln steigen auf, den mit der passenden Übersetzung antippen. */
 import type { Item } from '../state';
 import { rnd } from '../lib/text';
-import { floatText, makeStage, pick, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
+import { floatText, hudMiss, makeStage, pick, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
 
 export function runBalloons(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const st = makeStage(T, el), words = ctx.words;
@@ -10,12 +10,15 @@ export function runBalloons(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const COLS = [0xff5a4e, 0xffb627, 0x2ec4b6, 0x3a86ff, 0x9b5de5, 0xff70a6];
   type B = { g: import('three').Group; it: Item; m: import('three').Mesh; lb: import('three').Sprite; sp: number; ph: number };
   const balloons: B[] = [], parts: import('three').Mesh[] = [], errs: { tap: Item; want: Item }[] = [], recent: number[] = [];
+  // LRS: no visible countdown, a longer and calmer round without speed-up; calm mode hides the error counter
+  const E = ctx.ease, ROUND = E.noTimer ? 90 : 60, PACE = E.noTimer ? 0.7 : 1, SPEEDUP = E.noTimer ? 0 : 1;
   let target: Item = words[0], score = 0, misses = 0, since = 2, spawnAt = 0, done = false, raf = 0;
-  const t0 = performance.now(); let last = t0;
-  ctx.hud.innerHTML = '<div>Tippe auf: <b class="gT"></b></div><div><span class="gS">0</span> Treffer · <span class="gM">0</span> Fehler · <span class="gTime">60</span> s</div>';
+  // game time adds up frame by frame, so it pauses while the app is in the background
+  let elp = 0, last = performance.now();
+  ctx.hud.innerHTML = '<div>Tippe auf: <b class="gT"></b></div><div><span class="gS">0</span> Treffer' + (E.calm ? '' : ' · <span class="gM">0</span> Fehler') + (E.noTimer ? '' : ' · <span class="gTime">60</span> s') + '</div>';
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
 
-  function newTarget() { let n: Item; do { n = words[rnd(words.length)]; } while (n === target && words.length > 1); target = n; since = 2; $('.gT').textContent = target.tr; }
+  function newTarget() { let n: Item; do { n = words[rnd(words.length)]; } while (n === target && words.length > 1); target = n; since = 2; $('.gT').textContent = target.tr; ctx.sayDe(target.tr); }
   function spawn() {
     let it: Item;
     const tOn = balloons.some(b => b.it === target && b.g.position.y < st.vh / 2 - 1);
@@ -30,7 +33,7 @@ export function runBalloons(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     do { lane = rnd(n); } while (recent.includes(lane) && tries++ < 20);
     recent.push(lane); if (recent.length > Math.min(2, n - 1)) recent.shift();
     g.position.set(-st.vw / 2 + 1.3 + (lane + 0.5) * ((st.vw - 2.6) / n) + (Math.random() - 0.5) * 0.4, -st.vh / 2 - 1.6, 0);
-    const b: B = { g, it, m, lb, sp: 1.1 + Math.random() * 0.5 + score * 0.05, ph: Math.random() * 6 };
+    const b: B = { g, it, m, lb, sp: (1.1 + Math.random() * 0.5 + score * 0.05 * SPEEDUP) * PACE, ph: Math.random() * 6 };
     m.userData.b = b; lb.userData.b = b; balloons.push(b); st.scene.add(g);
   }
   function remove(b: B) {
@@ -55,19 +58,22 @@ export function runBalloons(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     const b = hit.object.userData.b as B, r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (b.it === target) { score++; $('.gS').textContent = String(score); vibrate(30); ctx.say(b.it.term); pop(b, true); floatText(el, x, y, 'Richtig', 'ok'); newTarget(); }
     else {
-      misses++; errs.push({ tap: b.it, want: target }); $('.gM').textContent = String(misses); vibrate([70, 50, 70]); pop(b, false); floatText(el, x, y, b.it.tr, 'no');
-      const hb = $('.gT').parentElement!; hb.classList.remove('miss'); void hb.offsetWidth; hb.classList.add('miss');
-      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+      misses++; errs.push({ tap: b.it, want: target }); if (!E.calm) $('.gM').textContent = String(misses); vibrate([70, 50, 70]); pop(b, false); floatText(el, x, y, b.it.tr, 'no');
+      hudMiss($('.gT').parentElement!);
     }
   }
   st.ren.domElement.addEventListener('pointerdown', onDown);
   function end() {
     if (done) return; done = true;
-    const tot = score + misses, q = tot ? Math.round(score / tot * 100) : 0, earn = q >= 70, bonus = earn && score >= 10 ? 20 : 0, got = earn ? score * 5 + bonus : 0;
+    // staged instead of all-or-nothing: careful tapping pays most, wild tapping nothing
+    const tot = score + misses, q = tot ? Math.round(score / tot * 100) : 0, earn = q >= 70, half = !earn && q >= 50;
+    const bonus = earn && score >= 10 ? 20 : 0, got = earn ? score * 5 + bonus : half ? score * 2 : 0;
     const seen = new Set<string>();
     ctx.finish({
       title: 'Spiel beendet', points: got, stats: [['Treffer', score], ['Fehler', misses], ['Punkte', '+' + got]],
-      text: tot ? q + '% der angetippten Ballons waren richtig.' + (earn ? (bonus ? ' Inklusive 20 Bonuspunkte ab 10 Treffern.' : '') : ' Punkte gibt es ab 70 % richtig getippten Ballons – genau zielen lohnt sich!') : 'Kein Ballon angetippt.',
+      text: !tot ? 'Kein Ballon angetippt.'
+        : (E.calm ? (earn ? 'Gut gezielt!' : 'Genau hinschauen lohnt sich: Wer weniger daneben tippt, bekommt mehr Punkte.')
+          : q + '% der angetippten Ballons waren richtig.' + (earn ? (bonus ? ' Inklusive 20 Bonuspunkte ab 10 Treffern.' : '') : half ? ' Ab 70 % gibt es 5 statt 2 Punkte pro Treffer – genau zielen lohnt sich!' : ' Punkte gibt es ab 50 % richtig getippten Ballons – genau zielen lohnt sich!')),
       list: errs.filter(e => { const k = e.tap.id + '|' + e.want.id; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6)
         .map(e => ({ a: e.tap.term + ' heißt „' + e.tap.tr + '“', b: 'gesucht war ' + e.want.term + ' („' + e.want.tr + '“)', say: e.want.term }))
     });
@@ -75,8 +81,9 @@ export function runBalloons(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   function loop(now: number) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    const elp = (now - t0) / 1000, left = Math.max(0, 60 - elp);
-    if (!done) { $('.gTime').textContent = String(Math.ceil(left)); if (left <= 0) end(); else if (elp >= spawnAt) { spawn(); spawnAt = elp + Math.max(0.55, 1.15 - score * 0.03); } }
+    if (!done) elp += dt;
+    const left = Math.max(0, ROUND - elp);
+    if (!done) { if (!E.noTimer) $('.gTime').textContent = String(Math.ceil(left)); if (left <= 0) end(); else if (elp >= spawnAt) { spawn(); spawnAt = elp + Math.max(0.55, 1.15 - score * 0.03 * SPEEDUP) / PACE; } }
     for (const b of balloons.slice()) {
       b.g.position.y += b.sp * dt; b.g.position.x += Math.sin(elp * 1.3 + b.ph) * 0.15 * dt; b.g.rotation.z = Math.sin(elp * 2 + b.ph) * 0.06;
       if (b.g.position.y > st.vh / 2 + 1.8) remove(b);

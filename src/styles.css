@@ -128,9 +128,9 @@ button{font:inherit;color:inherit}
 .hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;z-index:2;pointer-events:none}
 .hud>div{background:rgba(255,255,255,.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#11142a;border-radius:16px;padding:8px 14px;font-weight:600}
 .hud b{font:600 22px 'Outfit Variable', Outfit,sans-serif;color:#3341e6}
-.hud>div.miss{background:#ffe1dc;color:#9b1c1c;animation:shake .4s}
+.hud>div.gmiss{background:#ffe1dc;color:#9b1c1c;animation:shake .4s}
 .flt{position:absolute;z-index:3;transform:translate(-50%,-50%);pointer-events:none;font:600 20px 'Outfit Variable', Outfit,sans-serif;padding:4px 12px;border-radius:12px;white-space:nowrap;animation:flt 1s ease-out forwards}
-.flt.ok{background:#0f9f6e;color:#fff}.flt.no{background:#e5383b;color:#fff;text-decoration:line-through}
+.flt.ok{background:#0f9f6e;color:#fff}.flt.no{background:#2b2f4a;color:#fff;animation-duration:1.8s}
 .stage.flash::after{content:"";position:absolute;inset:0;z-index:1;background:rgba(229,56,59,.22);pointer-events:none;animation:fade .5s forwards}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes flt{to{transform:translate(-50%,-160%);opacity:0}}
@@ -165,7 +165,7 @@ body[data-view=run] .tabs,body[data-view=game] .tabs{display:none}
 .modal .card{max-width:380px;width:100%;margin:0;box-shadow:var(--sh2)}.modal p{margin:0 0 16px;font-size:17px}
 .sr{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;opacity:0;padding:0;border:0;margin:0}
 @media(max-width:600px){.wl li{grid-template-columns:minmax(0,1fr) auto auto}.wl .k{display:none}.wl .tr{grid-column:1;grid-row:2}.game{grid-template-columns:64px minmax(0,1fr)}.gart{width:64px;height:64px}.gart svg{width:46px;height:46px}.stats b{font-size:24px}.ring{width:84px;height:84px}.ring b{font-size:21px}.hero{padding:22px}}
-@media(prefers-reduced-motion:reduce){.plus,.fb,.flt,.hud>div.miss,.stage.flash::after{animation:none}.flt,.stage.flash::after{display:none}.plus{opacity:0}.bar i,.toast,.setts input,.setts input::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.plus,.fb,.flt,.hud>div.gmiss,.stage.flash::after{animation:none}.stage.flash::after{display:none}.plus{opacity:0}.bar i,.toast,.setts input,.setts input::after{transition:none}}
 
 /* ---------- App-Ergänzungen ---------- */
 .top .wrap{gap:10px}.topr{display:flex;align-items:center;gap:8px}
@@ -287,3 +287,12 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .mode{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .btn.sm,.brand{min-height:44px}
 .memo b{font-weight:700}.memo{font-size:1em;margin-top:6px}
+
+/* Vokabel-Elfmeter, Vokabel-Jagd */
+.gstage.pitch{background:linear-gradient(#bfe3ff,#e6f4ff 55%,#cdebd0)}
+:root[data-theme=dark] .gstage.pitch{background:linear-gradient(#141a3d,#25306e 55%,#1f3d2a)}
+.gstage.arsky{background:linear-gradient(#9fd3ff,#e8f3ff 60%,#c9e7c2)}
+.gstage.cam{background:#000}
+.gstage .camfeed{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.gstage.cam>canvas{position:relative;z-index:1}
+.arhint{position:absolute;z-index:3;pointer-events:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.9);color:#3341e6;font-size:26px;box-shadow:var(--sh2)}

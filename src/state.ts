@@ -75,11 +75,13 @@ export function spaced(it: { level?: number; due?: string }, t: string): boolean
 export const DUE_MAX = 10, NEW_PER_DAY = 5;
 export const GOAL_DEFAULT = 10;
 
-export interface GameMeta { id: 'balloons' | 'memory' | 'scramble' | 'maze'; n: string; need: number; d: string }
+export interface GameMeta { id: 'balloons' | 'penalty' | 'memory' | 'scramble' | 'arhunt' | 'maze'; n: string; need: number; d: string }
 export const GAMES: GameMeta[] = [
   { id: 'balloons', n: 'Luftballons', need: 100, d: 'Ballons steigen auf – tippe den mit der richtigen Vokabel an.' },
+  { id: 'penalty', n: 'Vokabel-Elfmeter', need: 250, d: 'Schieß den Ball ins Eck mit der richtigen Vokabel.' },
   { id: 'memory', n: 'Memory', need: 400, d: 'Wort und Übersetzung als 3D-Kartenpaare finden.' },
   { id: 'scramble', n: 'Buchstabensalat', need: 900, d: 'Buchstabenwürfel in die richtige Reihenfolge bringen.' },
+  { id: 'arhunt', n: 'Vokabel-Jagd', need: 1200, d: 'Wörter schweben um dich herum – dreh dich mit dem Handy und finde sie.' },
   { id: 'maze', n: 'Kugel-Labyrinth', need: 1600, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
 ];
 
@@ -128,6 +130,23 @@ export const hardItems = (b: Book) => items(b).filter(i => (i.miss || 0) > 0 && 
   .sort((x, y) => (y.miss || 0) - (x.miss || 0) || (x.level || 0) - (y.level || 0));
 /** Is an LRS helper active (master switch on and the helper on)? */
 export const lrsOn = (k: Exclude<keyof Lrs, 'on'>) => data.settings.lrs.on && !!data.settings.lrs[k];
+/** Word pool for the mini games: words the learner has practised come first (hard ones first),
+    new words only fill up to GAME_POOL so games stay practice, not guessing. Entries that share a
+    term or a translation with an earlier one are dropped, so a right answer can't count as wrong. */
+export const GAME_POOL = 8;
+export function gameWords(b: Book): Item[] {
+  const words = items(b).filter(i => i.kind === 'word' && !i.optional);
+  const hard = new Set(hardItems(b));
+  const known = words.filter(i => !isNew(i)).sort((x, y) => +hard.has(y) - +hard.has(x));
+  const pool = known.length >= GAME_POOL ? known : [...known, ...words.filter(isNew)];
+  const k = (t: string) => t.trim().toLowerCase(), terms = new Set<string>(), trs = new Set<string>(), out: Item[] = [];
+  for (const it of pool) {
+    if (terms.has(k(it.term)) || trs.has(k(it.tr))) continue;
+    if (isNew(it) && out.length >= GAME_POOL) break; // new words only fill up
+    terms.add(k(it.term)); trs.add(k(it.tr)); out.push(it);
+  }
+  return out;
+}
 export const unlocked = (g: GameMeta) => data.demo || data.points >= g.need;
 
 export function loadSet(b: Book): LearnSet {
