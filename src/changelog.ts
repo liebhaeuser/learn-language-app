@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.7', date: '2026-12-03', title: 'Jedes Wort einmal hören', items: [
+    'Bei eingeschaltetem Vorlesen hörst du bei jeder Aufgabe das richtige Wort einmal, auch wenn du die richtige Antwort wählst (zum Beispiel bei Multiple Choice von Deutsch nach Englisch oder Französisch). Wurde das Wort schon als Frage vorgelesen, kommt es nicht noch einmal.',
+    'In den Einstellungen kannst du das unter „Lösung nach der Antwort vorlesen“ auf „Nur bei Fehlern“ oder „Aus“ ändern.'
+  ] },
   { v: '0.3.6', date: '2026-12-03', title: 'Fairere Spiele', items: [
     'Kugel-Labyrinth: Die Antwortfelder liegen immer in Sackgassen, du musst nie über eine falsche Antwort rollen. Nach einer falschen Antwort rollt die Kugel nur ein Feld zurück, nicht mehr an den Start. Die Schilder sind größer.',
     'Die Spiele nehmen jetzt vor allem Wörter, die du schon geübt hast. Wörter mit gleicher Übersetzung kommen nicht mehr zusammen vor, damit eine richtige Antwort nie als falsch zählt.',

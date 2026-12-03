@@ -10,9 +10,17 @@ SPY = """
 GRP = '[aria-label="Lösung nach der Antwort vorlesen"]'
 said = lambda pg: pg.evaluate("window.__said.length")
 
-async def one(pg, correct):
+async def one(pg, correct, prompt=False):
     """Answer one multiple choice question; returns how many utterances the answer itself caused."""
-    await pg.wait_for_timeout(250)          # let the prompt be read first (if it is read at all)
+    if prompt:                               # foreign-language prompt: wait until the count stays unchanged for 0.8 s
+        last, stable = -1, 0
+        for _ in range(80):
+            c = await said(pg)
+            stable = stable + 1 if c == last else 0
+            last = c
+            if stable >= 8: break
+            await pg.wait_for_timeout(100)
+    await pg.wait_for_timeout(300)
     n0 = await said(pg)
     await solve(pg, correct)
     await pg.wait_for_timeout(300)          # auto-advance comes later (>= 1150 ms)
@@ -30,7 +38,14 @@ async def m():
         ctx, pg, errs = await newpage(b, lrs=False)
         await pg.add_init_script(SPY); await pg.reload(); await pg.wait_for_timeout(600)
         await pg.goto(BASE + '#settings'); await pg.wait_for_timeout(300)
-        ok('S1 Standard: "Nur bei Fehlern"', await pg.locator(f'{GRP} .chip[aria-pressed="true"]:has-text("Nur bei Fehlern")').count() == 1)
+        ok('S1 Standard: "Immer" (Wort einmal pro Aufgabe zu hören)', await pg.locator(f'{GRP} .chip[aria-pressed="true"]:has-text("Immer")').count() == 1)
+        await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn='Deutsch → Englisch')
+        ok('S1b Standard, Deutsch → Englisch: richtige Antwort wird vorgelesen', await one(pg, True) == 1)
+        await quit_run(pg)
+        await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn='Englisch → Deutsch')
+        r1c = await one(pg, True, True); ok('S1c Standard, Englisch → Deutsch: Wort nur einmal (schon als Frage gehört)', r1c == 0, r1c)
+        await quit_run(pg)
+        await pick(pg, 'Nur bei Fehlern')
 
         await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn='Deutsch → Englisch')
         ok('S2 nur bei Fehlern: richtig → kein Ton', await one(pg, True) == 0)
@@ -42,7 +57,7 @@ async def m():
         ok('S4 immer: richtig → Lösung vorgelesen', await one(pg, True) == 1)
         await quit_run(pg)
         await setup(pg, mode='Multiple Choice', mins='20 Fragen', dirn='Englisch → Deutsch')
-        ok('S5 immer: Wort schon als Frage gehört → nicht nochmal', await one(pg, True) == 0)
+        ok('S5 immer: Wort schon als Frage gehört → nicht nochmal', await one(pg, True, True) == 0)
         await quit_run(pg)
 
         await pick(pg, 'Aus')

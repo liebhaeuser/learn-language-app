@@ -200,11 +200,11 @@ function next(render = true) {
 
 const FORGIVE_DAYS = 7;
 let levelBefore = 0, upBefore: string | undefined, dueBefore: string | undefined, fgBefore: string | undefined, bonus = false, overridden = false, praiseTxt = '';
-/** Effective "read the solution" setting: the learner's choice, otherwise "always" with LRS read-all,
-    "only after mistakes" with auto-read on, else off. */
+/** Effective "read the solution" setting: the learner's choice, otherwise "always" (the word is heard
+    once per question, see heardQ) with auto-read or LRS read-all on, else off. */
 export function sayMode(): SayAnswer {
   const st = store.get().settings;
-  return st.sayAnswer ?? (lrsOn('readAll') ? 'always' : st.auto ? 'wrong' : 'off');
+  return st.sayAnswer ?? (lrsOn('readAll') || st.auto ? 'always' : 'off');
 }
 /** The question in which the target word was already read aloud (so "always" doesn't repeat it). */
 let heardQ: Q | null = null;
