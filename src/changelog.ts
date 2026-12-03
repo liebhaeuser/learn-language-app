@@ -3,6 +3,11 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.2', date: '2026-12-03', title: 'Ehrlicherer Fortschritt', items: [
+    'Bei „Heute dran“ kommen Wörter ab Stufe 3 jetzt als Eintippen oder Hören dran. Nur so können sie noch höher steigen. Multiple Choice schiebt den nächsten Termin nicht mehr nach hinten.',
+    'Ab Stufe 3 steigt ein Wort auch beim freien Üben erst, wenn die Hälfte der Wartezeit vorbei ist. „100 % gelernt“ heißt damit wirklich: gemerkt. Das dauert etwa einen Monat statt acht Tage.',
+    'Die Prozentzahl zählt nur Wörter, die du auch üben kannst (optionale Wörter zählen nicht mit).'
+  ] },
   { v: '0.3.1', date: '2026-12-02', title: 'Abwechslungsreicheres Lob, ruhigere Startseite', items: [
     'Das Lob wechselt jetzt: Es passt zur Situation (Wort früher falsch, Serie, fast richtig) und wiederholt sich nicht direkt. Meist reicht ein schlichtes „Richtig.“.',
     'Die Startseite zeigt „Heute dran“ ganz oben. Neue Wörter werden erklärt, und beim ersten Ansehen heißt es „Kannte ich schon“ / „Noch nicht“, ohne dass das als Fehler zählt.',

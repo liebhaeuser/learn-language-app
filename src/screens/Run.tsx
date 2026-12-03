@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { addDays, BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteGoal, noteNew, PTS, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang } from '../state';
+import { addDays, BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang } from '../state';
 import { addPoints, ask, nav, setGuard, toast } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
 import { check, checkLenient, deacc, markDiff, norm, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
@@ -117,6 +117,15 @@ function pick(pool: Item[], avoid: Item | null): Item {
   return pool.find(i => i !== avoid) || pool[0];
 }
 
+/** "Heute dran": from level 3 on a word is asked in a way that can lead higher (typing; listening for variety).
+    Multiple choice stops at level 3, so asking it there would only push the next date away. Sentences use sentence building. */
+function dueMode(it: Item, mode: Mode): Mode {
+  const lv = it.level || 0;
+  if (it.kind === 'sentence') return 'build';
+  if (lv >= 3) return !noVoice(R!.lang) && Math.random() < 0.3 ? 'listen' : 'type';
+  if (lv === 2) return Math.random() < 0.5 ? 'type' : 'mc';
+  return mode === 'type' ? 'type' : 'mc';
+}
 function next(render = true) {
   if (!R) return;
   if (R.over || (R.review && !R.queue.length && (R.q || R.n > 0))) { finish(true); return; }
@@ -133,6 +142,7 @@ function next(render = true) {
   if (mode === 'listen' && noVoice(R.lang)) mode = it.kind === 'sentence' ? 'build' : 'mc';
   if (R.kind === 'due' && isNew(it)) mode = 'flash';   // new words are introduced with a card first
   else if (R.review && (mode === 'flash' || mode === 'listen')) mode = it.kind === 'sentence' ? 'build' : 'mc';
+  if (R.kind === 'due' && !isNew(it)) mode = dueMode(it, mode);
   if (R.kind === 'spell') mode = 'type';
   if (R.kind !== 'spell') {
     if (it.kind === 'sentence' && mode === 'mc') mode = 'build';
@@ -209,11 +219,12 @@ function answer(res: CheckResult) {
     const t = today(), hits = it.day === t ? (it.hits || 0) + 1 : 1;
     store.update(() => {
       // "almost" keeps the level (only a clean answer moves a word up)
-      const up = res === 'ok' && it.up !== t && (it.level || 0) < MAXLEVEL[q.mode];
+      const up = res === 'ok' && it.up !== t && (it.level || 0) < MAXLEVEL[q.mode] && spaced(it, t);
       if (up) { it.level = (it.level || 0) + 1; it.up = t; }
       it.day = t; it.hits = hits;
       // spaced repetition: next date by the new level; a word answered again before it is due keeps its date unless it moved up
       if (res === 'almost') it.due = addDays(t, 1);
+      else if (!up && (it.level || 0) >= MAXLEVEL[q.mode] && (it.level || 0) < 5 && (!it.due || it.due <= t)) it.due = addDays(t, 1);   // this mode can't prove more: ask again soon with a better one
       else if (up || !it.due || it.due <= t) it.due = addDays(t, INTERVAL[Math.min(5, it.level || 0)]);
     });
     // Points: half for "almost", for the same word from the 3rd time today and for mastered words;

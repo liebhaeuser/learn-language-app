@@ -61,6 +61,14 @@ export const addDays = (d: string, n: number) => { const x = new Date(d + 'T12:0
 /** Spaced repetition: days until a word is due again, by level after the answer. A word moves up one level per day at most,
     so answering it ten times in one day doesn't push its next date away. */
 export const INTERVAL = [1, 1, 3, 7, 14, 30];
+/** From level 3 on a word only moves up once half of its interval has passed, so practising it again right away
+    ("Weiterlernen") can't fake a learned word. Levels 0-2 have intervals of at most 3 days and move up freely. */
+export function spaced(it: { level?: number; due?: string }, t: string): boolean {
+  const lv = it.level || 0;
+  if (lv < 3 || !it.due || it.due <= t) return true;
+  const left = Math.round((new Date(it.due + 'T12:00:00').getTime() - new Date(t + 'T12:00:00').getTime()) / 864e5);
+  return left <= Math.floor(INTERVAL[Math.min(5, lv)] / 2);
+}
 /** Words per "Heute dran" session: due words first, plus a few new ones. */
 export const DUE_MAX = 10, NEW_PER_DAY = 5;
 export const GOAL_DEFAULT = 10;
@@ -111,7 +119,8 @@ export function useData(): Data {
 }
 export const book = () => data.books.find(b => b.id === data.bookId) || data.books[0];
 export const items = (b: Book) => b.chapters.flatMap(c => c.items);
-export const prog = (list: Item[]) => list.length ? Math.round(list.reduce((s, i) => s + (i.level || 0), 0) / (5 * list.length) * 100) : 0;
+/** Learning progress in percent; optional entries are never asked, so they don't count. */
+export const prog = (list: Item[]) => { const l = list.filter(i => !i.optional); return l.length ? Math.round(l.reduce((s, i) => s + (i.level || 0), 0) / (5 * l.length) * 100) : 0; };
 /** Words the learner keeps getting wrong: answered wrong before and not yet solid. */
 export const hardItems = (b: Book) => items(b).filter(i => (i.miss || 0) > 0 && (i.level || 0) <= 2 && !(i.day === today() && (i.hits || 0) >= 2))
   .sort((x, y) => (y.miss || 0) - (x.miss || 0) || (x.level || 0) - (y.level || 0));

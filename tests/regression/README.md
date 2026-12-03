@@ -22,3 +22,10 @@ They are **not yet portable**. Before the first run on a normal machine:
 Suggested order: apptest, booktest, chaptest, lrstest, pointstest, round2,
 uxfix, jonasfix, phase2, phase2b, newstest, captest, fixtest.
 `chk4.mjs` / `chk5.mjs` check `markDiff` directly with Node.
+
+## sim100.py: simulated users until 100 %
+`python3 sim100.py NAME LRS(0/1) WRONG_RATE MODE(today|timebox) OPTIONAL_N BOOK(en|fr) MAXDAYS`
+plays a simulated user day by day (clock shifted) until the progress ring shows 100 %
+and logs levels, ring text and result percentages to `/tmp/sim_NAME.log`.
+Last results (v0.3.2, no mistakes): "Heute dran" 31-32 days, "Weiterlernen" 17 days.
+Same path adjustments as above are needed.
