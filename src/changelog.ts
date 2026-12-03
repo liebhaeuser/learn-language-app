@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.5', date: '2026-12-03', title: 'Ein Fehler ist kein Drama', items: [
+    'Ein einzelner Fehler bei einem Wort ab Stufe 2 kostet keine Stufe mehr. Das Wort kommt morgen wieder dran. Erst ein zweiter Fehler innerhalb einer Woche setzt es eine Stufe zurück.',
+    'Im Modus „Leichter lesen & schreiben“ bekommst du automatisch Buchstaben-Kacheln, wenn ein Wort beim Tippen zweimal nicht geklappt hat.'
+  ] },
   { v: '0.3.4', date: '2026-12-03', title: 'Weniger doppelt vorlesen', items: [
     'Neue Einstellung „Lösung nach der Antwort vorlesen“: Immer, Nur bei Fehlern oder Aus. Normal ist „Nur bei Fehlern“, so hörst du nach einer richtigen Antwort nicht jedes Mal dasselbe Wort noch einmal.',
     'Bei „Immer“ wird ein Wort nicht wiederholt, wenn du es in dieser Frage schon gehört hast.',

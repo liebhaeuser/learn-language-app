@@ -10,7 +10,7 @@ export type Dir = 'fd' | 'df' | 'mix';
 /** level 0–5 (learning progress), miss = how often answered wrong */
 /** up = day of the last level-up (max one per day), day/hits = correct answers today,
     due = next day the word should be repeated (spaced repetition, YYYY-MM-DD) */
-export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; up?: string; day?: string; hits?: number; due?: string; optional?: boolean }
+export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; up?: string; day?: string; hits?: number; fg?: string; due?: string; optional?: boolean }
 export interface Chapter { id: string; title: string; items: Item[] }
 export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[] }
 /** all !== false: learn every non-empty chapter, including ones added later. */

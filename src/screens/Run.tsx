@@ -11,6 +11,7 @@ interface Q { it: Item; neu?: boolean; mode: QMode; ask: string; askL: SpeakLang
 interface RunState {
   bookId: string; lang: Lang; pool: Item[]; all: Item[]; mode: Mode; dir: 'fd' | 'df' | 'mix';
   total: number; end: number; review: boolean; queue: Item[]; qTotal: number;
+  tf?: Record<string, number>;   // wrong typed answers per entry in this run (LRS: after two, tiles replace typing)
   n: number; ok: number; streak: number; best: number; pts: number; wrong: Item[];
   q: Q | null; answered: boolean; res: CheckResult | null; over: boolean; prev: Item | null;
   flipped: boolean; built: number[]; chosen: number | null;
@@ -180,6 +181,7 @@ function next(render = true) {
     if (it.kind === 'sentence' && mode === 'mc') mode = 'build';
     if (it.kind === 'word' && mode === 'build' && !store.get().settings.lrs.on) mode = 'mc';
   }
+  if (R.kind !== 'spell' && mode === 'type' && it.kind === 'word' && store.get().settings.lrs.on && (R.tf?.[it.id] || 0) >= 2) mode = 'build';   // LRS: two wrong tries at typing, so offer letter tiles
   if (mode === 'listen') dir = 'fd';
   if (mode === 'build' || R.kind === 'spell') dir = 'df';
   const fwd = dir === 'fd', L = R.lang;
@@ -196,7 +198,8 @@ function next(render = true) {
   if (render) bump();
 }
 
-let levelBefore = 0, upBefore: string | undefined, dueBefore: string | undefined, bonus = false, overridden = false, praiseTxt = '';
+const FORGIVE_DAYS = 7;
+let levelBefore = 0, upBefore: string | undefined, dueBefore: string | undefined, fgBefore: string | undefined, bonus = false, overridden = false, praiseTxt = '';
 /** Effective "read the solution" setting: the learner's choice, otherwise "always" with LRS read-all,
     "only after mistakes" with auto-read on, else off. */
 export function sayMode(): SayAnswer {
@@ -229,7 +232,7 @@ function trackSpelling(it: Item, slip: boolean) {
 function answer(res: CheckResult) {
   if (!R || R.answered || !R.q) return;
   const q = R.q, it = q.it, ok = res !== 'no';
-  levelBefore = it.level || 0; dueBefore = it.due; upBefore = it.up; bonus = false; overridden = false;
+  levelBefore = it.level || 0; dueBefore = it.due; upBefore = it.up; fgBefore = it.fg; bonus = false; overridden = false;
   if (isNew(it) && R.kind !== 'spell') noteNew(R.bookId);
   R.answered = true; R.res = res; R.n++;
   if (R.limit && R.n >= R.limit) R.over = true;
@@ -278,7 +281,14 @@ function answer(res: CheckResult) {
   } else {
     R.streak = 0;
     // a new word that is "not yet known" is no mistake; after a wrong answer the word can't be healed again today (up = today)
-    store.update(() => { it.level = Math.max(0, (it.level || 0) - 1); if (!q.neu) it.miss = (it.miss || 0) + 1; it.due = addDays(today(), 1); it.up = today(); });
+    if (q.mode === 'type') { R.tf = R.tf || {}; R.tf[it.id] = (R.tf[it.id] || 0) + 1; }
+    // A single slip does not cost a level: from level 2 up, the first wrong answer is forgiven
+    // (word is due tomorrow); a second one within FORGIVE_DAYS lowers the level as before.
+    const t0 = today(), forgiven = !q.neu && (it.level || 0) >= 2 && !(it.fg && addDays(it.fg, FORGIVE_DAYS) > t0);
+    store.update(() => {
+      if (forgiven) it.fg = t0; else it.level = Math.max(0, (it.level || 0) - 1);
+      if (!q.neu) it.miss = (it.miss || 0) + 1; it.due = addDays(t0, 1); it.up = t0;
+    });
     if (!q.neu && !R.wrong.includes(it)) R.wrong.push(it);
     if (R.review) { R.queue.push(it); R.qTotal++; }
   }
@@ -308,7 +318,7 @@ function override() {
   if (!R || !R.answered || R.res !== 'no' || !R.q || overridden || R.kind === 'spell') return;
   const it = R.q.it;
   overridden = true; R.ok++;
-  store.update(() => { it.level = levelBefore; it.due = dueBefore; it.up = upBefore; it.miss = Math.max(0, (it.miss || 0) - 1); });
+  store.update(() => { it.level = levelBefore; it.due = dueBefore; it.up = upBefore; it.fg = fgBefore; it.miss = Math.max(0, (it.miss || 0) - 1); });
   R.wrong = R.wrong.filter(x => x !== it);
   if (R.review) { const k = R.queue.lastIndexOf(it); if (k >= 0) { R.queue.splice(k, 1); R.qTotal--; } }
   saveRun(); bump();
