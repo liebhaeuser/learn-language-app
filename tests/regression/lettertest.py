@@ -1,8 +1,9 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio
-exec(open('/tmp/phase2b.py').read().split('\nasync def main(')[0])
+exec(open(os.path.join(HERE, "phase2b.py")).read().split('\nasync def main(')[0])
 async def m():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await p.chromium.launch(**LAUNCH)
         ctx, pg, errs = await newpage(b, lrs=True)
         # free session, mix: sometimes tiles for words; force by choosing Eintippen and tapping "Leichter machen"
         await setup(pg, mode='Eintippen')

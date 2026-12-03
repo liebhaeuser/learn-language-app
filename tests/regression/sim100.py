@@ -1,3 +1,4 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio, re, json, sys, random
 from playwright.async_api import async_playwright
 
@@ -5,7 +6,7 @@ from playwright.async_api import async_playwright
 NAME, LRS, WRONG, MODE, OPT, BOOKID, MAXDAYS = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), sys.argv[4], int(sys.argv[5]), sys.argv[6], int(sys.argv[7])
 rng = random.Random(hash(NAME) & 0xffff)
 
-src = open('/home/claude/repo/src/lib/seed.ts').read()
+src = open(os.path.join(REPO, "src/lib/seed.ts")).read()
 DIC = {}
 for _, a, _, b in re.findall(r"\[(['\"])([^\[\]]*?)\1,\s*(['\"])([^\[\]]*?)\3\]", src): DIC[a] = b; DIC[b] = a
 CLOCK = """
@@ -14,7 +15,7 @@ CLOCK = """
   window.Date = D; })();
 """
 BASE = 'http://127.0.0.1:8765/'
-LOG = open(f'/tmp/sim_{NAME}.log', 'w')
+LOG = open(os.path.join(OUT, f'sim_{NAME}.log'), 'w')
 def log(*a):
     s = ' '.join(str(x) for x in a); LOG.write(s + '\n'); LOG.flush()
 
@@ -87,7 +88,7 @@ def stats(d):
 
 async def main():
     async with async_playwright() as p:
-        br = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        br = await p.chromium.launch(**LAUNCH)
         ctx = await br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
         await ctx.add_init_script(CLOCK)
         pg = await ctx.new_page(); errs = []

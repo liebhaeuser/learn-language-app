@@ -1,7 +1,9 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio, re
 from playwright.async_api import async_playwright
 async def _welcome(pg):
   try:
+    await pg.wait_for_selector('main > *', timeout=15000)
     if await pg.locator('.welcome').count():
       await pg.locator('.wbook').first.click(); await pg.wait_for_timeout(150)
       await pg.click('.welcome button:has-text("Nein")'); await pg.wait_for_timeout(150)
@@ -13,7 +15,7 @@ async def levels(pg):
   return await pg.evaluate("""()=>new Promise(r=>{const q=indexedDB.open('vokabeltraining');q.onsuccess=()=>{const t=q.result.transaction('kv').objectStore('kv').get('data');t.onsuccess=()=>{const d=t.result;const b=d.books.find(x=>x.id===d.bookId);r(b.chapters.flatMap(c=>c.items).map(i=>i.level||0))}}})""")
 async def main():
   async with async_playwright() as p:
-    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=await p.chromium.launch(**LAUNCH)
     ctx=await b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     pg=await ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
@@ -25,7 +27,7 @@ async def main():
     p0=int(await pg.inner_text('#ptsN'))
     for k in range(22):
       if not await pg.locator('#q button:has-text("Umdrehen")').count(): break
-      await pg.click('#q button:has-text("Umdrehen")'); await pg.click('#q button:has-text("Gewusst")'); await pg.wait_for_timeout(1300)
+      await pg.click('#q button:has-text("Umdrehen")'); await pg.click('#q button:has-text("Gewusst")'); await advance(pg)
     p1=int(await pg.inner_text('#ptsN')); ok('Karteikarten: höchstens 15 Punkte pro Runde', p1-p0==15, p1-p0)
     lv=await levels(pg); ok('Karteikarten: höchstens Stufe 1 an einem Tag (max +1/Tag)', max(lv)<=1, max(lv))
     await pg.click('.runtop button:has-text("Beenden")'); await pg.click('.modal button:has-text("Beenden")'); await pg.wait_for_timeout(300)

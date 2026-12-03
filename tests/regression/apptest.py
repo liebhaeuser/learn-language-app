@@ -1,11 +1,13 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio, re
 from playwright.async_api import async_playwright
-seed=open('/home/claude/app/src/lib/seed.ts').read()
+seed=open(os.path.join(REPO, "src/lib/seed.ts")).read()
 M={}
 for a,b in re.findall(r"\[\s*(\"[^\"]*\"|'[^']*')\s*,\s*('[^']*'|\"[^\"]*\")\s*\]",seed):
   a=a[1:-1]; b=b[1:-1]; M[a]=b; M[b]=a
 async def _welcome(pg):
   try:
+    await pg.wait_for_selector('main > *', timeout=15000)
     if await pg.locator('.welcome').count():
       await pg.locator('.wbook').first.click(); await pg.wait_for_timeout(150)
       await pg.click('.welcome button:has-text("Nein")'); await pg.wait_for_timeout(150)
@@ -40,7 +42,7 @@ async def answer(pg,correct=True):
   await pg.click('#bc')
 async def main():
   async with async_playwright() as p:
-    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=await p.chromium.launch(**LAUNCH)
     ctx=await b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     pg=await ctx.new_page(); errs=[]
     async def _dlg(d):
@@ -51,6 +53,7 @@ async def main():
     pg.on('pageerror',lambda e:errs.append(str(e)))
     await pg.route('**/*',lambda r:r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
     await pg.clock.install()
+    await pg.route(re.compile(r'/\.vite/deps/(three|tesseract)'), lambda r: r.abort())
     await pg.goto('http://127.0.0.1:8765/'); await pg.wait_for_timeout(600); await _welcome(pg)
     await pg.click('.hero button:has-text("Weiterlernen")'); ok('Weiterlernen startet', await pg.locator('#q').count()==1)
     pts0=int(await pg.inner_text('#ptsN'))
@@ -100,8 +103,8 @@ async def main():
     await pg.click('#scapply'); await pg.wait_for_timeout(200)
     ok('Übernommen', '2 Vokabeln übernommen' in await pg.inner_text('.toast'), await pg.inner_text('.toast'))
     # photo scan offline -> error
-    import base64; open('/tmp/t.png','wb').write(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='))
-    await pg.set_input_files('#scanf2','/tmp/t.png'); await pg.wait_for_timeout(800)
+    import base64; open(os.path.join(OUT, "t.png"),'wb').write(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='))
+    await pg.set_input_files('#scanf2',os.path.join(OUT, "t.png")); await pg.wait_for_timeout(800)
     ok('Foto offline: Fehlermeldung', 'nicht geklappt' in await pg.inner_text('main'))
     ok('Fehler: kein Rohtext', 'stub' not in (await pg.inner_text('main')).lower())
     await pg.click('button:has-text("Stattdessen Text einfügen")'); await pg.wait_for_timeout(200)

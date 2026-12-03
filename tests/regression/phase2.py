@@ -1,10 +1,11 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio, re, json
 from playwright.async_api import async_playwright
 res = []
 def ok(n, c, x=''): res.append(('PASS' if c else 'FAIL') + ' ' + n + (' ' + str(x) if x != '' else ''))
 
 # word list of the English seed book (for solving questions)
-src = open('/home/claude/repo/src/lib/seed.ts').read()
+src = open(os.path.join(REPO, "src/lib/seed.ts")).read()
 en = src[src.index("id: 'en'"):]
 PAIRS = re.findall(r"\[(['\"])([^\[\]]*?)\1,\s*(['\"])([^\[\]]*?)\3\]", en)
 DIC = {}
@@ -24,6 +25,27 @@ async def day(pg, n):
     await pg.evaluate(f"localStorage.setItem('__off', String({n} * 86400000))")
     await pg.reload(); await pg.wait_for_timeout(600)
 
+def tile_order(tiles, target):
+    """Indices of the tiles that spell target (spaces ignored); extra tiles stay unused."""
+    tiles = [''.join(t.split()) for t in tiles]
+    def walk(rest, used):
+        if not rest: return used
+        for i, t in enumerate(tiles):
+            if t and i not in used and rest.startswith(t):
+                found = walk(rest[len(t):], used + [i])
+                if found is not None: return found
+    order = walk(''.join(target.split()), [])
+    if order is None: raise Exception('cannot build %r from %r' % (target, tiles))
+    return order
+
+def wrong_order(tiles, order):
+    """The same tiles in an order that spells something else."""
+    for j in range(1, len(order)):
+        if tiles[order[j]] != tiles[order[0]]:
+            swapped = list(order); swapped[0], swapped[j] = order[j], order[0]
+            return swapped
+    raise Exception('no wrong order possible for %r' % tiles)
+
 async def solve(pg, correct=True):
     """Answer the current question; returns the mode."""
     q = pg.locator('#q')
@@ -42,8 +64,10 @@ async def solve(pg, correct=True):
     if await pg.locator('#ti').count():
         await pg.fill('#ti', ans if correct else 'zzzz'); await pg.press('#ti', 'Enter'); return 'type'
     if await pg.locator('#pool .tok').count():
-        for t in ans.split():
-            await pg.locator('#pool .tok:not(.used)', has_text=re.compile('^' + re.escape(t) + '$')).first.click()
+        tiles = [t.strip() for t in await pg.locator('#pool .tok').all_inner_texts()]
+        order = tile_order(tiles, ans)
+        if not correct: order = wrong_order(tiles, order)
+        for i in order: await pg.locator('#pool .tok').nth(i).click()
         await pg.click('#bc'); return 'build'
     raise Exception('unknown question: ' + ask)
 
@@ -58,7 +82,7 @@ async def run_all(pg, correct=True, maxn=40):
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await p.chromium.launch(**LAUNCH)
         ctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
         await ctx.add_init_script(CLOCK)
         pg = await ctx.new_page(); errs = []
@@ -113,6 +137,12 @@ async def main():
 
         # ---- C: wrong answer pulls the word to tomorrow
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
+        # a new word answered with "Noch nicht" is no mistake, so first get to a word that is being repeated
+        for _ in range(10):
+            if 'Neues Wort' not in await pg.inner_text('#q .mode'): break
+            await solve(pg); await pg.wait_for_timeout(120)
+            if await pg.locator('#nx').count(): await pg.click('#nx')
+            await pg.wait_for_timeout(150)
         await solve(pg, correct=False); await pg.wait_for_timeout(600)
         d = await data(pg)
         miss = [i for c in d['books'][1]['chapters'] for i in c['items'] if i.get('miss')]

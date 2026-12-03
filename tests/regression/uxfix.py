@@ -1,7 +1,9 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio, re
 from playwright.async_api import async_playwright
 async def _welcome(pg):
   try:
+    await pg.wait_for_selector('main > *', timeout=15000)
     if await pg.locator('.welcome').count():
       await pg.locator('.wbook').first.click(); await pg.wait_for_timeout(150)
       await pg.click('.welcome button:has-text("Nein")'); await pg.wait_for_timeout(150)
@@ -11,7 +13,7 @@ res=[]
 def ok(n,c,x=''): res.append(('PASS' if c else 'FAIL')+' '+n+(' '+str(x) if x!='' else ''))
 async def main():
   async with async_playwright() as p:
-    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=await p.chromium.launch(**LAUNCH)
     ctx=await b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     pg=await ctx.new_page(); errs=[]
     async def _dlg(d):
@@ -82,9 +84,9 @@ async def main():
     await pg.click('.brand'); await pg.wait_for_timeout(400)
     vis=await pg.evaluate("""()=>{const bar=document.querySelector('.books').getBoundingClientRect();const act=document.querySelector('.books .seg[aria-pressed=true]').getBoundingClientRect();const more=document.querySelector('.books .seg.more').getBoundingClientRect();return [act.left>=bar.left-1&&act.right<=bar.right+1, more.right<=bar.right+1&&more.left>=bar.left]}""")
     ok('aktives Buch + Bücher-Knopf sichtbar', all(vis), vis)
-    await pg.screenshot(path='/tmp/uxfix_home.png')
-    await pg.goto('http://127.0.0.1:8765/#books'); await pg.wait_for_timeout(300); await pg.screenshot(path='/tmp/uxfix_books.png')
-    await pg.goto('http://127.0.0.1:8765/#settings'); await pg.wait_for_timeout(300); await pg.screenshot(path='/tmp/uxfix_settings.png', full_page=True)
+    await pg.screenshot(path=os.path.join(OUT, "uxfix_home.png"))
+    await pg.goto('http://127.0.0.1:8765/#books'); await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(OUT, "uxfix_books.png"))
+    await pg.goto('http://127.0.0.1:8765/#settings'); await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(OUT, "uxfix_settings.png"), full_page=True)
     ok('keine JS-Fehler', not errs, errs[:3])
     await b.close()
   print('\n'.join(res))

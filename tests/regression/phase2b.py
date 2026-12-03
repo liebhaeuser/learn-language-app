@@ -1,6 +1,7 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio, re, json
 from playwright.async_api import async_playwright
-exec(open('/tmp/phase2.py').read().split('async def main')[0])
+exec(open(os.path.join(HERE, "phase2.py")).read().split('async def main')[0])
 
 async def newpage(b, lrs):
     ctx = await b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
@@ -32,7 +33,7 @@ async def quit_run(pg):
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await p.chromium.launch(**LAUNCH)
         # ============ normal mode ============
         ctx, pg, errs = await newpage(b, lrs=False)
         t = await pg.inner_text('#today')
@@ -111,7 +112,13 @@ async def main():
         await pg.goto(BASE + '#settings'); await pg.wait_for_timeout(300)
         await pg.locator('#lrs label:has-text("Bedeutung zählt")').click(); await pg.wait_for_timeout(300)
         await setup(pg, mode='Eintippen', mins='5 Min.')
-        ask = (await pg.inner_text('.ask')).strip().split('\n')[0].strip(); ans = DIC[ask]
+        # need a single word without alternatives: sentences get no spelling card (J1), and typing
+        # all alternatives ("a, b") with a slip gets no mark (known markDiff limit)
+        for _ in range(20):
+            ask = (await pg.inner_text('.ask')).strip().split('\n')[0].strip(); ans = DIC[ask]
+            if not re.search(r'[,;/]', ans) and await pg.locator('input#ti').count(): break
+            await pg.fill('#ti', ans); await pg.press('#ti', 'Enter'); await pg.wait_for_timeout(200)
+            await pg.click('#nx'); await pg.wait_for_timeout(200)
         slip = ans[:-3] + ans[-2:]   # one letter missing near the end
         slip = ans[:-2] + ans[-1]
         await pg.fill('#ti', slip); await pg.press('#ti', 'Enter'); await pg.wait_for_timeout(300)

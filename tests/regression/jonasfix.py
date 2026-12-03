@@ -1,7 +1,9 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio
 from playwright.async_api import async_playwright
 async def _welcome(pg):
   try:
+    await pg.wait_for_selector('main > *', timeout=15000)
     if await pg.locator('.welcome').count():
       await pg.locator('.wbook').first.click(); await pg.wait_for_timeout(150)
       await pg.click('.welcome button:has-text("Nein")'); await pg.wait_for_timeout(150)
@@ -11,7 +13,7 @@ res=[]
 def ok(n,c,x=''): res.append(('PASS' if c else 'FAIL')+' '+n+(' '+str(x) if x!='' else ''))
 async def main():
   async with async_playwright() as p:
-    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=await p.chromium.launch(**LAUNCH)
     ctx=await b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     pg=await ctx.new_page(); errs=[]; dialogs=[]
     async def dlg(d):
@@ -45,11 +47,11 @@ async def main():
       await pg.click('.card.hard button.btn:not(.ico)'); await pg.wait_for_timeout(300)
       ok('Üben startet Wiederholung', await pg.locator('#q').count()==1 and 'übrig' in await pg.inner_text('main'))
       ok('Wiederholung ohne Karteikarte', await pg.locator('#q button:has-text("Umdrehen")').count()==0)
-      await pg.screenshot(path='/tmp/hard_run.png')
+      await pg.screenshot(path=os.path.join(OUT, "hard_run.png"))
       await pg.click('.runtop button:has-text("Beenden")'); await pg.wait_for_timeout(200)
       if await pg.locator('.modal').count(): await pg.click('.modal button:has-text("Beenden")')
       await pg.click('.brand'); await pg.wait_for_timeout(300)
-      await pg.screenshot(path='/tmp/hard_home.png', full_page=True)
+      await pg.screenshot(path=os.path.join(OUT, "hard_home.png"), full_page=True)
       await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(300)
       ok('Vokabelliste markiert schwierige', 'schwierig ·' in await pg.inner_text('main'))
     # flash: no streak bonus
@@ -58,7 +60,7 @@ async def main():
     p2=int(await pg.inner_text('#ptsN'))
     for k in range(10):
       if not await pg.locator('#q button:has-text("Umdrehen")').count(): break
-      await pg.click('#q button:has-text("Umdrehen")'); await pg.click('#q button:has-text("Gewusst")'); await pg.wait_for_timeout(1400)
+      await pg.click('#q button:has-text("Umdrehen")'); await pg.click('#q button:has-text("Gewusst")'); await advance(pg)
     p3=int(await pg.inner_text('#ptsN')); ok('Karteikarten: 1 Punkt, kein Serienbonus', p3-p2==10, p3-p2)
     # points survive a quick reload
     await pg.reload(); await pg.wait_for_timeout(50); await pg.reload(); await pg.wait_for_timeout(700)

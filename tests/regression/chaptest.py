@@ -1,7 +1,9 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
 import asyncio
 from playwright.async_api import async_playwright
 async def _welcome(pg):
   try:
+    await pg.wait_for_selector('main > *', timeout=15000)
     if await pg.locator('.welcome').count():
       await pg.locator('.wbook').first.click(); await pg.wait_for_timeout(150)
       await pg.click('.welcome button:has-text("Nein")'); await pg.wait_for_timeout(150)
@@ -12,7 +14,7 @@ def ok(n,c,x=''): res.append(('PASS' if c else 'FAIL')+' '+n+(' '+str(x) if x!='
 async def titles(pg): return [t.strip() for t in await pg.locator('.chhead h3').all_inner_texts()]
 async def main():
   async with async_playwright() as p:
-    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    b=await p.chromium.launch(**LAUNCH)
     ctx=await b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     pg=await ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
@@ -56,7 +58,7 @@ async def main():
     # letztes Kapitel nicht löschbar
     await pg.locator('.chhead:has-text("Unité 3") button[aria-label$="löschen"]').click(); await pg.wait_for_timeout(150)
     ok('kein Löschen-Knopf beim letzten Kapitel', await pg.locator('.chhead button[aria-label$="löschen"]').count()==0)
-    await pg.screenshot(path='/tmp/chap.png')
+    await pg.screenshot(path=os.path.join(OUT, "chap.png"))
     ok('keine JS-Fehler', not errs, errs[:3])
     await b.close()
   print('\n'.join(res))
