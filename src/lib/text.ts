@@ -215,10 +215,16 @@ function markChars(typed: string, ans: string): Marks | null {
   return { segs, hint };
 }
 
+const OR: Record<string, string> = { en: 'or', fr: 'ou', de: 'oder' };
 /** Text as it is read aloud: notes in brackets ("to enjoy … (verb + -ing)", "[sb]") and "…" placeholders are
-    not spoken. Brackets inside a word ("Klassen(zimmer)-Routine") only lose the bracket characters. */
-export function spokenText(t: string): string {
+    not spoken. Brackets inside a word ("Klassen(zimmer)-Routine") only lose the bracket characters.
+    A slash between alternatives is read as "or" / "ou" / "oder" (by lang); "Schüler/in" becomes
+    "Schüler oder Schülerin". Numbers like 1/2 stay. */
+export function spokenText(t: string, lang?: string): string {
+  const or = OR[lang || ''] || 'or';
   const s = (t || '')
+    .replace(lang === 'de' ? /(\p{L}+)\/(in|innen)(?!\p{L})/gu : /$^/, '$1 ' + or + ' $1$2')
+    .replace(/(\p{L}[)\].'’]?)\s*\/\s*-?(?=[(\[]?\p{L})/gu, '$1 ' + or + ' ')
     .replace(/(^|\s)[([][^)\]]*[)\]]/g, '$1')     // "(name of school)" after a space or at the start
     .replace(/[()[\]]/g, '')                        // brackets inside a word
     .replace(/…|\.{3}/g, ' ')

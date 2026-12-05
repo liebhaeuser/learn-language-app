@@ -125,7 +125,7 @@ export async function installVoice(l: SpeakLang, onProgress: (f: number) => void
   return id;
 }
 async function piperWav(raw: string, l: SpeakLang): Promise<Blob | null> {
-  const text = spokenText(raw);
+  const text = spokenText(raw, l);
   const id = store.get().settings.voices[l];
   if (!store.get().settings.piper || !id || !ready.has(id)) return null;
   const key = id + '|' + text;
@@ -166,7 +166,7 @@ export const getLastSaid = () => lastSaid;
 const warned = new Set<string>();
 
 function play(raw: string, l: SpeakLang, slow: boolean): Promise<void> {
-  const text = spokenText(raw);
+  const text = spokenText(raw, l);
   return new Promise<void>(res => {
     let done = false;
     const fin = () => { if (!done) { done = true; res(); } };
