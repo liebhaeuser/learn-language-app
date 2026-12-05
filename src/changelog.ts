@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.13', date: '2026-12-05', title: 'Mix: neue Wörter werden zuerst vorgestellt, Karteikarten nur noch als eigener Modus', items: [
+    'Im Mix kommt ein Wort, das du noch nie geübt hast, zuerst als Karte „Neues Wort“: Wort, Übersetzung und Beispielsatz, das Wort wird vorgelesen. Mit „Weiter“ geht es zur ersten Frage dazu (Multiple Choice). Die Karte gibt keine Punkte und zählt nicht als Frage.',
+    'Karteikarten zum Selbstbewerten kommen im Mix nicht mehr vor. Es gibt sie weiterhin als eigene Lernart „Karteikarten – In Ruhe durchgehen“.'
+  ] },
   { v: '0.3.12', date: '2026-12-05', title: 'Besser vorlesen: ohne Klammern, mit „oder“', items: [
     'Hinweise in Klammern wie „(verb + -ing)“ oder „(name of school)“ und Auslassungspunkte „…“ werden beim Vorlesen weggelassen. Auf dem Bildschirm stehen sie weiterhin.',
     'Schrägstriche zwischen Möglichkeiten werden als „or“, „ou“ bzw. „oder“ vorgelesen, z. B. „small / big“ als „small or big“. Aus „Schüler/in“ wird „Schüler oder Schülerin“.'

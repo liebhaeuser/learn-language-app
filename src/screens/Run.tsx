@@ -4,10 +4,11 @@ import { addPoints, ask, nav, setGuard, toast } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
 import { check, checkLenient, deacc, markDiff, norm, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
 import { getLastSaid, noVoice, speak } from '../lib/speech';
+import { mixMode, mixNext, type MixRound } from '../lib/mix';
 import * as I from '../icons';
 
 type QMode = Exclude<Mode, 'mix'>;
-interface Q { it: Item; neu?: boolean; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[]; /** single letters as tiles (reading/writing help) */ letters?: boolean }
+interface Q { it: Item; neu?: boolean; /** mix: "new word" card shown before the first question (no answer, no points) */ intro?: boolean; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[]; /** single letters as tiles (reading/writing help) */ letters?: boolean }
 interface RunState {
   bookId: string; lang: Lang; pool: Item[]; all: Item[]; mode: Mode; dir: 'fd' | 'df' | 'mix';
   total: number; end: number; review: boolean; queue: Item[]; qTotal: number;
@@ -20,6 +21,8 @@ interface RunState {
   kind?: 'due' | 'spell'; limit?: number; paused?: number | null;
   /** per round: points from self-rated cards, streak bonuses given, checked (non-card) answers */
   flashPts?: number; bonusN?: number; cn?: number;
+  /** mix: words introduced in this round, word to ask right after its intro card */
+  mixR?: MixRound;
 }
 interface ResultState { limit?: boolean; n: number; ok: number; pts: number; best: number; wrong: Item[]; full: boolean; review: boolean; done: boolean; lang: Lang; kind?: 'due' | 'spell' }
 
@@ -39,8 +42,8 @@ function saveRun() {
     localStorage.setItem(RKEY, JSON.stringify({
       bookId: R.bookId, pool: R.pool.map(i => i.id), mode: R.mode, dir: R.dir, total: R.total, end: R.end, review: R.review,
       queue: R.queue.map(i => i.id), qTotal: R.qTotal, n: R.n, ok: R.ok, streak: R.streak, best: R.best, pts: R.pts,
-      wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null,
-      q: q ? { id: q.it.id, neu: q.neu, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters } : null
+      wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null, mixR: R.mixR,
+      q: q ? { id: q.it.id, neu: q.neu, intro: q.intro, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters } : null
     }));
   } catch { /* privat-Modus o. Ä. */ }
 }
@@ -61,7 +64,7 @@ function resumeRun2(): boolean {
   if (!pool.length) { clearRun(); return false; }
   R = { bookId: b.id, lang: b.lang, pool, all: items(b).filter(i => !i.optional), mode: d.mode, dir: d.dir, total: d.total, end: d.end, review: !!d.review,
     queue: get(d.queue), qTotal: d.qTotal || 0, n: d.n || 0, ok: d.ok || 0, streak: d.streak || 0, best: d.best || 0, pts: d.pts || 0, wrong: get(d.wrong),
-    q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null, kind: d.kind, limit: d.limit };
+    q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null, kind: d.kind, limit: d.limit, mixR: d.mixR };
   if (d.left != null) { R.paused = Date.now(); R.end = R.paused + d.left; }
   if (R.limit && R.n >= R.limit) R.over = true;
   // the last question was already answered when the app closed: show the result instead of asking again
@@ -161,16 +164,17 @@ function easier() {
 function next(render = true) {
   if (!R) return;
   if (R.over || (R.review && !R.queue.length && (R.q || R.n > 0))) { finish(true); return; }
-  const it = R.review ? R.queue.shift()! : pick(R.pool, R.prev);
-  R.prev = it;
-  let mode = R.mode as Mode;
-  let dir = R.dir === 'mix' ? (Math.random() < 0.5 ? 'fd' : 'df') : R.dir;
-  const mixm: QMode[] = noVoice(R.lang) ? ['flash', 'mc', 'type'] : ['flash', 'mc', 'type', 'listen'];
-  if (mode === 'mix') {
-    const lv = it.level || 0;
-    if (it.kind === 'sentence') mode = lv >= 1 && Math.random() < 0.75 ? 'build' : 'flash';
-    else { const opts = lv >= 2 ? mixm : mixm.filter(m => m !== 'type'); mode = opts[rnd(opts.length)]; }
+  let it: Item, mode = R.mode as Mode, intro = false;
+  if (R.mode === 'mix' && !R.review) {
+    // mix round: no self-rated cards; a never-practised word is introduced once, then asked (see lib/mix.ts)
+    const r0 = R, s = mixNext(r0.mixR || { introduced: [] }, () => pick(r0.pool, r0.prev), id => r0.pool.find(i => i.id === id), { voice: !noVoice(r0.lang) });
+    it = s.it; mode = s.mode; intro = s.intro; R.mixR = s.round;
+  } else {
+    it = R.review ? R.queue.shift()! : pick(R.pool, R.prev);
+    if (mode === 'mix') mode = mixMode(it, { voice: !noVoice(R.lang) });
   }
+  R.prev = it;
+  let dir = R.dir === 'mix' ? (Math.random() < 0.5 ? 'fd' : 'df') : R.dir;
   if (R.mode === 'mix' && mode === 'type' && it.kind === 'word' && R.kind !== 'spell' && store.get().settings.lrs.on && Math.random() < 0.6) mode = 'build';   // LRS: letter tiles are the default, typing the exception
   if (mode === 'listen' && noVoice(R.lang)) mode = it.kind === 'sentence' ? 'build' : 'mc';
   if (R.kind === 'due' && isNew(it)) mode = 'flash';   // new words are introduced with a card first
@@ -185,13 +189,14 @@ function next(render = true) {
   if (mode === 'listen') dir = 'fd';
   if (mode === 'build' || R.kind === 'spell') dir = 'df';
   const fwd = dir === 'fd', L = R.lang;
-  const q: Q = { it, neu: R.kind === 'due' && isNew(it), mode: mode as QMode, ask: fwd ? it.term : it.tr, askL: fwd ? L : 'de', ans: fwd ? it.tr : it.term, ansL: fwd ? 'de' : L };
-  if (q.mode === 'mc' || q.mode === 'listen') {
+  const q: Q = intro ? { it, intro: true, mode: 'mc', ask: it.term, askL: L, ans: it.tr, ansL: 'de' }
+    : { it, neu: R.kind === 'due' && isNew(it), mode: mode as QMode, ask: fwd ? it.term : it.tr, askL: fwd ? L : 'de', ans: fwd ? it.tr : it.term, ansL: fwd ? 'de' : L };
+  if (!intro && (q.mode === 'mc' || q.mode === 'listen')) {
     const key = q.ansL === 'de' ? 'tr' : 'term';
     const others = shuffle([...new Set(R.all.filter(x => x.kind === it.kind && x !== it).map(x => x[key]))].filter(a => a !== q.ans)).slice(0, 3);
     q.opts = shuffle([q.ans, ...others]);
   }
-  if (q.mode === 'build') fillBuild(q);
+  if (!intro && q.mode === 'build') fillBuild(q);
   spelling = false; articleHint = false;
   Object.assign(R, { q, answered: false, res: null, flipped: false, built: [], chosen: null });
   saveRun();
@@ -375,6 +380,24 @@ function Marked({ ans, typed }: { ans: string; typed: string }) {
   return <>{m.segs.map((g, i) => g.bad ? <mark key={i} className="diff">{g.t}</mark> : g.t)}</>;
 }
 
+/** Mix: a never-practised word is shown once before it is asked. Not a question: no rating, no points,
+    no level, streak or due change, not counted in the result. The child always moves on with "Weiter"
+    (focused, so Enter/Space work); if the time box ran out meanwhile, the button leads to the result. */
+function IntroCard({ q, lang, last }: { q: Q; lang: Lang; last: boolean }) {
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    btn.current?.focus();
+    void speak(q.it.term, lang, { queue: true }); noteHeard(q.it.term);
+  }, [q]);
+  return <section className="card qcard intro" id="q" role="group" aria-labelledby="introh">
+    <div className="mode" id="introh">Neues Wort</div>
+    <div className="ask" lang={lang}><span>{q.it.term}</span><SpeakBtn t={q.it.term} l={lang} /></div>
+    <div className="back"><span lang="de">{q.it.tr}</span>{q.it.ex && <small className="ex" lang={lang}>{q.it.ex}</small>}</div>
+    <div className="acts"><button ref={btn} className="btn big" id="introNext" onClick={() => next()}
+      aria-label={last ? 'Zum Ergebnis' : 'Weiter – gleich wird das Wort ' + q.it.term + ' abgefragt'}>{last ? 'Ergebnis' : 'Weiter'}</button></div>
+  </section>;
+}
+
 export function Run() {
   useRun();
   const [, setNow] = useState(0);
@@ -399,6 +422,7 @@ export function Run() {
   useEffect(() => {
     if (!R || !q) return;
     setTyped(''); setShowWord(false);
+    if (q.intro) return;   // the "new word" card reads the word itself
     if (R.kind === 'spell') void speak(q.ans, q.ansL, { queue: true });
     else if (q.mode === 'listen') { void speak(q.it.term, R.lang, { queue: true }); noteHeard(q.it.term); }
     else if (store.get().settings.auto && q.askL !== 'de') { void speak(q.ask, q.askL, { queue: true }); noteHeard(q.ask); }
@@ -438,7 +462,7 @@ export function Run() {
     </div>
     {r.paused ? <section className="card pausec" id="pausecard"><h2>Pause</h2><p className="note">Die Uhr steht. Weiter, wenn du bereit bist.</p><button className="btn big" onClick={resume}>Weiter</button></section> : <>
     {!lrsOn('noPercent') && <div className="meta"><span>{r.streak >= 3 ? r.streak + ' richtig in Folge' : ''}</span><span>Diese Runde: +<b id="rpts">{r.pts}</b></span></div>}
-    <section className="card qcard" id="q">
+    {q.intro ? <IntroCard q={q} lang={r.lang} last={r.over} /> : <section className="card qcard" id="q">
       <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.neu ? 'Neues Wort – schau es dir an' : q.letters ? 'Buchstaben' : MODES[q.mode]}{q.mode === 'build' ? (q.letters ? ' · bau das Wort aus Buchstaben auf' : ' · bau den Satz auf ' + LANGN[r.lang]) : ''}
         {lrsOn('readAll') && <SpeakBtn t={instruction(q, r.lang)} l="de" label="Aufgabe vorlesen" />}</div>
       {r.kind === 'spell' && !r.flipped && <div className="look">
@@ -505,7 +529,7 @@ export function Run() {
         {ok && bonus && !lrsOn('noPercent') && <span className="streak">+10 Serienbonus</span>}
         <button ref={nxRef} className="btn" id="nx" onClick={() => (isLast ? finish(true) : next())}>{isLast ? 'Ergebnis' : 'Weiter'}</button>
       </div>}</div>
-    </section></>}
+    </section>}</>}
   </>;
 }
 

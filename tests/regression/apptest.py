@@ -16,6 +16,7 @@ async def _welcome(pg):
 res=[]
 def ok(n,c,x=''): res.append(('PASS' if c else 'FAIL')+' '+n+(' '+str(x) if x!='' else ''))
 async def answer(pg,correct=True):
+  await skip_intro(pg)
   if await pg.locator('#q .acts button:has-text("Umdrehen")').count():
     await pg.click('#q .acts button:has-text("Umdrehen")'); await pg.click('#q button:has-text("Gewusst")' if correct else '#q button:has-text("Nicht gewusst")'); return
   ask=(await pg.inner_text('.ask')).strip(); sol=M.get(ask)

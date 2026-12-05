@@ -11,12 +11,20 @@ LAUNCH = {'headless': os.environ.get('HEADED') != '1'}
 if os.environ.get('CHROME'):
     LAUNCH['executable_path'] = os.environ['CHROME']
 
+async def skip_intro(pg, max_n=5):
+    """Mix: move past "new word" cards (they are not questions). Returns how many were skipped."""
+    n = 0
+    while n < max_n and await pg.locator('#introNext').count():
+        await pg.click('#introNext'); await pg.wait_for_timeout(120); n += 1
+    return n
+
 async def advance(pg):
-    """Go to the next question now instead of waiting for the app's auto-advance."""
+    """Go to the next question now instead of waiting for the app's auto-advance (and past "new word" cards)."""
     await pg.wait_for_timeout(100)
     if await pg.locator('#nx').count():
         await pg.click('#nx')
     await pg.wait_for_timeout(150)
+    await skip_intro(pg)
 
 async def parent_unlock(pg, base='http://127.0.0.1:8765/'):
     """Unlock the parents area: tap the version number in the settings 10 times (in-memory, lost on reload)."""

@@ -28,6 +28,7 @@ async def day(pg, n):
     await pg.reload(); await pg.wait_for_timeout(500)
 
 async def solve(pg, correct=True):
+    await skip_intro(pg)
     q = pg.locator('#q')
     if await q.locator('button:has-text("Umdrehen")').count():
         await q.locator('button:has-text("Umdrehen")').click()

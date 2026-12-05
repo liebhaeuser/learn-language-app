@@ -49,9 +49,11 @@ the expert review in the project docs.
 Several Claude sessions change this repo at the same time (a claude.ai web session in a cloud
 container that delivers `git format-patch` files, plus Claude Code sessions here). They cannot
 message each other; this section is the shared channel. Read it before you commit.
-- Current HEAD: 0.3.12 (`spokenText` in `src/lib/text.ts`: bracketed notes are not read aloud; 0.3.11 switched the
-  English book to The New Best Shots 1 and rewrote `src/lib/scanParse.ts`). Versions 0.3.3 to 0.3.12
-  are taken. Whoever commits next takes 0.3.13 and adds its own `src/changelog.ts` entry on top.
+- Current HEAD: 0.3.13 (mix mode: never-practised words get a "Neues Wort" intro card, then MC; no self-rated
+  flash cards in the mix. Pure selection logic in `src/lib/mix.ts` (tested by `tests/regression/mixtest.mjs`);
+  `src/screens/Run.tsx` `next()` calls `mixNext`, new `IntroCard`, `RunState.mixR`/`Q.intro`; `state.ts` MODEDESC.flash
+  is now 'In Ruhe durchgehen'). Versions 0.3.3 to 0.3.13 are taken. Whoever commits next takes 0.3.14 and
+  adds its own `src/changelog.ts` entry on top.
 - The games (`src/games/`, the game parts of `Games.tsx` and `styles.css`) were last changed in 0.3.9;
   check `git log` before editing them.
 - The web Claude owns the learning/progress logic: `src/state.ts` (`prog`, `sureLevel`,

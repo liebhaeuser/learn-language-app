@@ -26,7 +26,7 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/src/main.
 fi
 
 TESTS=("$@")
-[ ${#TESTS[@]} -eq 0 ] && TESTS=(apptest booktest chaptest lrstest lettertest forgivetest suretest pointstest round2 uxfix jonasfix phase2 phase2b newstest captest fixtest saytest)
+[ ${#TESTS[@]} -eq 0 ] && TESTS=(apptest booktest chaptest lrstest lettertest forgivetest suretest pointstest round2 uxfix jonasfix phase2 phase2b newstest captest fixtest saytest mixintro)
 
 total_fail=0; total=0; bad=()
 for t in "${TESTS[@]}"; do
@@ -45,6 +45,7 @@ done
 for f in chk4 chk5; do node "$HERE/$f.mjs" >/dev/null || bad+=("$f"); done
 node "$HERE/scanparse.mjs" >/dev/null || bad+=("scanparse")
 node "$HERE/speaktext.mjs" >/dev/null || bad+=("speaktext")
+node --test "$HERE/mixtest.mjs" >/dev/null 2>&1 || bad+=("mixtest")
 
 echo "----"; echo "$((total - total_fail))/$total checks passed"
 [ ${#bad[@]} -eq 0 ] || { echo "Problems in: ${bad[*]}"; exit 1; }

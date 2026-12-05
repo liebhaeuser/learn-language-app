@@ -1,0 +1,71 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
+import asyncio, json
+exec(open(os.path.join(HERE, "phase2b.py")).read().split('\nasync def main(')[0])
+# Mix: a never-practised word is first shown as a "new word" card (focus on "Weiter", no points, no level change),
+# then asked with multiple choice; self-rated cards never appear in the mix.
+
+async def item_by_term(pg, term):
+    await pg.wait_for_timeout(400)   # the store saves debounced
+    d = await data(pg)
+    for b in d['books']:
+        for c in b['chapters']:
+            for i in c['items']:
+                if i['term'] == term: return i
+    return None
+
+async def m():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(**LAUNCH)
+        ctx, pg, errs = await newpage(b, lrs=False)
+        await pg.goto(BASE + '#setup'); await pg.wait_for_timeout(300)
+        ok('M0 Karteikarten-Untertitel "In Ruhe durchgehen"', 'In Ruhe durchgehen' in await pg.inner_text('.chip.mode:has-text("Karteikarten")'))
+        await setup(pg, mode='Mix', mins='20 Fragen')
+        ok('M1 erste Karte ist "Neues Wort"', await pg.locator('#q.intro').count() == 1 and 'Neues Wort' in await pg.inner_text('#q .mode'))
+        term = (await pg.inner_text('#q .ask')).strip().split('\n')[0].strip()
+        tr = (await pg.inner_text('#q .back span')).strip()
+        ok('M2 Wort und Übersetzung sichtbar', DIC.get(term) == tr, (term, tr))
+        ok('M3 Fokus auf "Weiter"', await pg.evaluate("document.activeElement && document.activeElement.id") == 'introNext')
+        lab = await pg.get_attribute('#introNext', 'aria-label') or ''
+        ok('M4 "Weiter" mit aria-label', 'Weiter' in lab and term in lab, lab)
+        ok('M5 keine Selbstbewertung', await pg.locator('#q button:has-text("Gewusst"), #q button:has-text("Umdrehen")').count() == 0)
+        await pg.wait_for_timeout(2500)
+        ok('M6 kein automatisches Weiter', await pg.locator('#q.intro').count() == 1)
+        it = await item_by_term(pg, term)
+        ok('M7 keine Punkte, Stufe, Fälligkeit', await pg.inner_text('#rpts') == '0' and it and not it.get('level') and not it.get('due') and not it.get('hits'), it)
+        await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        ok('M8 danach Multiple Choice zum selben Wort', await pg.locator('#q.intro').count() == 0 and await pg.locator('.opt').count() >= 2
+           and 'Multiple Choice' in await pg.inner_text('#q .mode') and (await pg.inner_text('#q .ask')).strip().split('\n')[0].strip() in (term, tr))
+        ok('M9 "Neues Wort" zählt nicht als Frage', '1 von 20' in await pg.inner_text('#tleft'), await pg.inner_text('#tleft'))
+        # play on: never a self-rated card, every word introduced at most once
+        intros, cards = {}, 0
+        await solve(pg, True); await pg.wait_for_timeout(200)
+        for _ in range(25):
+            if await pg.locator('#nx').count(): await pg.click('#nx'); await pg.wait_for_timeout(150)
+            if not await pg.locator('#q').count(): break
+            if await pg.locator('#q.intro').count():
+                t = (await pg.inner_text('#q .ask')).strip().split('\n')[0].strip(); intros[t] = intros.get(t, 0) + 1
+                await pg.click('#introNext'); await pg.wait_for_timeout(150)
+                ok_mc = await pg.locator('.opt').count() >= 2 or await pg.locator('#pool .tok').count() > 0
+                if not ok_mc: cards += 100
+            if await pg.locator('#q button:has-text("Umdrehen")').count(): cards += 1
+            if not await pg.locator('#q').count(): break
+            await solve(pg, True); await pg.wait_for_timeout(200)
+        intros[term] = intros.get(term, 0) + 1
+        ok('M10 keine Karteikarten im Mix', cards == 0, cards)
+        ok('M11 jedes Wort höchstens einmal "Neues Wort"', all(v == 1 for v in intros.values()), intros)
+        if await pg.locator('#q').count(): await quit_run(pg); await pg.wait_for_timeout(200)
+        if await pg.locator('.modal').count(): await pg.click('.modal button:has-text("Beenden")'); await pg.wait_for_timeout(300)
+        # time box runs out while a "new word" card is open: the button leads to the result
+        ctx2, pg2, errs2 = await newpage(b, lrs=False)
+        await setup(pg2, mode='Mix', mins='2 Min.')
+        ok('M12 neue Runde beginnt mit "Neues Wort"', await pg2.locator('#q.intro').count() == 1)
+        await pg2.evaluate("localStorage.setItem('__off', String(3 * 60000))"); await pg2.wait_for_timeout(800)
+        ok('M13 Zeit um: Knopf "Ergebnis"', (await pg2.inner_text('#introNext')).strip() == 'Ergebnis')
+        await pg2.click('#introNext'); await pg2.wait_for_timeout(300)
+        t2 = await pg2.inner_text('main')
+        ok('M14 sanft beendet: Ergebnis ohne Frage', 'Zeit um' in t2 or 'Ergebnis' in t2 or 'Fragen' in t2, t2[:80].replace('\n', ' '))
+        ok('keine JS-Fehler', not errs and not errs2, (errs + errs2)[:3])
+        await b.close()
+
+try: asyncio.run(m())
+finally: print('\n'.join(res))

@@ -25,6 +25,7 @@ async def main():
     # soft quit dialog: continue is primary and focused; Escape closes
     await pg.click('.hero button:has-text("Weiterlernen")'); await pg.wait_for_timeout(300)
     # answer one question to make "Beenden" ask
+    await skip_intro(pg)
     if await pg.locator('#q button:has-text("Umdrehen")').count():
       await pg.click('#q button:has-text("Umdrehen")'); await pg.click('#q button:has-text("Gewusst")')
     elif await pg.locator('.opt').count(): await pg.locator('.opt').first.click()

@@ -45,7 +45,7 @@ export interface Data {
 
 export const LANGN: Record<SpeakLang, string> = { fr: 'Französisch', en: 'Englisch', de: 'Deutsch' };
 export const MODES: Record<Mode, string> = { mix: 'Mix', flash: 'Karteikarten', mc: 'Multiple Choice', type: 'Eintippen', listen: 'Hören', build: 'Satzbau' };
-export const MODEDESC: Record<Mode, string> = { mix: 'alles gemischt', flash: 'umdrehen, selbst bewerten', mc: 'aus 4 Antworten wählen', type: 'Übersetzung schreiben', listen: 'anhören, Bedeutung wählen', build: 'Satz aus Bausteinen' };
+export const MODEDESC: Record<Mode, string> = { mix: 'alles gemischt', flash: 'In Ruhe durchgehen', mc: 'aus 4 Antworten wählen', type: 'Übersetzung schreiben', listen: 'anhören, Bedeutung wählen', build: 'Satz aus Bausteinen' };
 /** Points per correct answer: producing the word is worth more than recognising it. */
 export const PTS: Record<Exclude<Mode, 'mix'>, number> = { flash: 1, mc: 8, listen: 10, type: 20, build: 20 };
 /** Highest level a mode can lead to: self-rated cards and multiple choice don't make a word "learned". */

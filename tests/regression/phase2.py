@@ -47,7 +47,8 @@ def wrong_order(tiles, order):
     raise Exception('no wrong order possible for %r' % tiles)
 
 async def solve(pg, correct=True):
-    """Answer the current question; returns the mode."""
+    """Answer the current question; returns the mode. "New word" cards in the mix are skipped first."""
+    await skip_intro(pg)
     q = pg.locator('#q')
     if await q.locator('button:has-text("Umdrehen")').count():
         await q.locator('button:has-text("Umdrehen")').click()

@@ -301,3 +301,7 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .swipehint::before{content:'↑ '}
 @keyframes swipeup{0%{margin-top:12px;opacity:.4}50%{margin-top:-6px;opacity:1}100%{margin-top:12px;opacity:.4}}
 @media(prefers-reduced-motion:reduce){.swipehint{animation:none}}
+
+/* mix: "new word" intro card */
+.qcard.intro .back{display:block}
+.qcard.intro .acts{margin-top:auto}
