@@ -31,6 +31,7 @@ reuses a server already listening there.
 - `speaktext.mjs` checks `spokenText` (bracketed notes and "…" are not read aloud); run by the runner.
 - `mixtest.mjs` (node:test) checks the mix selection in `src/lib/mix.ts`: no self-rated cards, one "Neues Wort" per word, then MC; run by the runner.
 - `mixintro.py` plays a mix round: "Neues Wort" card, focus on „Weiter“, no points/level change, then MC; time box ending while the card is open.
+- `gametext.mjs` checks the short game labels in `src/lib/gameText.ts` (no notes in brackets, first meaning, short words first); run by the runner.
 - `build-container.mjs` is the old sandbox-only esbuild bundle; the runner does
   not use it.
 

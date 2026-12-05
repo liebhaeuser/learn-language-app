@@ -66,6 +66,16 @@ export function textTexture(T: T3, text: string, o: { w?: number; h?: number; bg
     }
     splits.push(best!);
   }
+  // one long word (e.g. "vertrauenswürdig"): break it with a hyphen rather than shrink it to unreadable
+  if (words.length === 1 && text.length >= 10) {
+    const at = text.indexOf('-') > 2 && text.indexOf('-') < text.length - 3 ? [text.indexOf('-') + 1] : [];
+    let best: string[] | null = null;
+    for (const i of at.length ? at : Array.from({ length: text.length - 7 }, (_, j) => j + 4)) {
+      const l = [text.slice(0, i) + (text[i - 1] === '-' ? '' : '-'), text.slice(i)];
+      if (!best || widest(l) < widest(best)) best = l;
+    }
+    if (best) splits.push(best);
+  }
   let lines = [text], fs = fs0;
   while (fs > 14 && !fits(lines, fs)) {
     // wrap onto one more line as soon as the text would have to shrink below ~75 % of the wanted size

@@ -5,6 +5,7 @@ import { speak } from '../lib/speech';
 import { SpeakBtn } from './Run';
 import * as I from '../icons';
 import type { GameApi, GameCtx, Summary, T3 } from '../games/kit';
+import { fitsGame, gameItems, gameLabel, gameTr } from '../lib/gameText';
 
 type GameId = GameMeta['id'];
 let current: GameId = 'balloons';
@@ -54,7 +55,9 @@ export function GameScreen() {
   const [run, setRun] = useState(0);
   const sumRef = useRef<Summary | null>(null);
   const b = book(), meta = GAMES.find(g => g.id === current)!;
-  const words = gameWords(b);
+  // short entries first (long phrases don't fit on balloons, cards or goal signs); display copies with shortened labels
+  const fitBook = { ...b, chapters: b.chapters.map(c => ({ ...c, items: c.items.filter(i => fitsGame(gameLabel(i.term)) && fitsGame(gameTr(i.tr))) })) };
+  const words = gameItems([...gameWords(fitBook), ...gameWords(b)], 8);
 
   useEffect(() => {
     if (!unlocked(meta)) { nav('games', false); return; }

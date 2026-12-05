@@ -305,3 +305,8 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 /* mix: "new word" intro card */
 .qcard.intro .back{display:block}
 .qcard.intro .acts{margin-top:auto}
+
+/* games: long target words wrap instead of pushing the HUD off screen */
+.hud>div{min-width:0}
+.hud b{overflow-wrap:anywhere;hyphens:auto}
+.flt{max-width:80%;white-space:normal;text-align:center}

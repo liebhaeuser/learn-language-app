@@ -3,6 +3,11 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.14', date: '2026-12-05', title: 'Spiele: lange Vokabeln passen wieder', items: [
+    'Die Spiele nehmen bevorzugt kurze Vokabeln. Lange Wendungen wie „to like / dislike doing sports / …“ kommen nur noch dazu, wenn es zu wenige kurze gibt.',
+    'In den Spielen fallen Hinweise in Klammern und „…“ weg, und bei der Übersetzung steht nur die erste Bedeutung, z. B. „vertrauenswürdig“ statt „vertrauenswürdig, glaubhaft, zuverlässig“.',
+    'Ein einzelnes langes Wort wird auf Ballon, Karte oder Torschild mit Bindestrich getrennt, statt winzig zu werden. Lange Wörter oben in der Anzeige brechen um.'
+  ] },
   { v: '0.3.13', date: '2026-12-05', title: 'Mix: neue Wörter werden zuerst vorgestellt, Karteikarten nur noch als eigener Modus', items: [
     'Im Mix kommt ein Wort, das du noch nie geübt hast, zuerst als Karte „Neues Wort“: Wort, Übersetzung und Beispielsatz, das Wort wird vorgelesen. Mit „Weiter“ geht es zur ersten Frage dazu (Multiple Choice). Die Karte gibt keine Punkte und zählt nicht als Frage.',
     'Karteikarten zum Selbstbewerten kommen im Mix nicht mehr vor. Es gibt sie weiterhin als eigene Lernart „Karteikarten – In Ruhe durchgehen“.'
