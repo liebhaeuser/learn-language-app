@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { GAME_PTS_PER_DAY, GAMES, store, today } from './state';
+import { GAME_PTS_PER_DAY, SHOWN_GAMES, store, today } from './state';
 
 /* ---------- kleine Ereignis-Hilfe ---------- */
 type Fn = () => void;
@@ -35,7 +35,7 @@ export function addPoints(n: number) {
   const before = store.get().points;
   store.update(d => { d.points += n; });
   plusSig.set({ id: Date.now() + Math.random(), n });
-  const g = GAMES.find(g => before < g.need && store.get().points >= g.need && !store.get().demo);
+  const g = SHOWN_GAMES.find(g => before < g.need && store.get().points >= g.need && !store.get().demo);
   if (g) toast('Neues Spiel freigeschaltet: ' + g.n + '!', 3500);
 }
 
@@ -81,10 +81,27 @@ export function initNav(defaultView: View, force = false) {
   nav(!force && RESTORE.includes(hv) ? hv : defaultView, false);
 }
 
-/** Small hurdle for parents-only actions: a multiplication a child won't solve in passing. */
+/** Parents area: unlocked by tapping the version number in the settings 10 times in a row (at most 1.5 s
+    between taps). Kept in memory only, so it locks again when the app is reloaded or reopened. */
+const parentSig = signal(false);
+export const isParent = () => parentSig.get();
+export const useParent = () => parentSig.use();
+export const setParent = (v: boolean) => parentSig.set(v);
+let taps = 0, lastTap = 0;
+export function versionTap() {
+  const now = Date.now();
+  taps = now - lastTap < 1500 ? taps + 1 : 1; lastTap = now;
+  if (taps >= 10 && !parentSig.get()) { taps = 0; parentSig.set(true); toast('Elternbereich freigeschaltet'); }
+}
+
+/** Parents-only actions run only while the parents area is unlocked. */
 export function parentGate(fn: Fn) {
+  if (parentSig.get()) { fn(); return; }
+  toast('Das ist nur für Eltern.');
+  /* Multiplication task, disabled for now (parents unlock via the version number instead):
   const a = 120 + Math.floor(Math.random() * 80), b = 13 + Math.floor(Math.random() * 7);
   const r = window.prompt('Nur für Eltern: Wie viel ist ' + a + ' × ' + b + '?');
   if (r === null) return;
   if (Number(r.trim()) === a * b) fn(); else toast('Leider falsch.');
+  */
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addDays, book, doneToday, GAMES, goalMet, goalOf, hardItems, items, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
+import { addDays, book, doneToday, SHOWN_GAMES, goalMet, goalOf, hardItems, items, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav } from '../ui';
 import { CHANGELOG, VERSION } from '../changelog';
 import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
@@ -16,7 +16,7 @@ export function Home() {
   const [, force] = useState(0);
   useEffect(() => onSpeechChange(() => force(x => x + 1)), []);
   useEffect(() => { document.querySelector('.books .seg[aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [b.id]);
-  const un = GAMES.filter(unlocked).length;
+  const un = SHOWN_GAMES.filter(unlocked).length;
   const noV = wsKnown() && !hasVoice(b.lang);
   if (!d.onboarded) return <Welcome />;
   return <>
@@ -72,7 +72,7 @@ export function Home() {
       </button>;
     })}</div>
     <div className="row2">
-      <button className="tile" onClick={() => go('games')}><I.Trophy /><b>Spiele</b><small>{un} von 4 freigeschaltet</small></button>
+      <button className="tile" onClick={() => go('games')}><I.Trophy /><b>Spiele</b><small>{un} von {SHOWN_GAMES.length} freigeschaltet</small></button>
       <button className="tile" onClick={() => go('words')}><I.List /><b>Vokabeln</b><small>scannen und ergänzen</small></button>
     </div>
     {noV && !piperReady(b.lang) && <div className="card" style={{ marginTop: 16 }}><b>Keine Stimme für {LANGN[b.lang]}</b>

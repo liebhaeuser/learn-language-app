@@ -15,7 +15,7 @@ async def newpage(b, lrs):
     pg.on('dialog', lambda d: asyncio.ensure_future(dlg(d)))
     await pg.route('**/*', lambda r: r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
     await pg.goto(BASE); await pg.wait_for_timeout(700)
-    await pg.click('.wbook:has-text("way2go")')
+    await pg.click('.wbook:has-text("Best Shots")')
     await pg.click('.welcome button:has-text("Ja, manchmal")' if lrs else '.welcome button:has-text("Nein")'); await pg.wait_for_timeout(300)
     return ctx, pg, errs
 
@@ -109,7 +109,7 @@ async def main():
         await quit_run(pg)
         # build tokens long-press
         # lenient + marked difference
-        await pg.goto(BASE + '#settings'); await pg.wait_for_timeout(300)
+        await parent_unlock(pg, BASE)
         await pg.locator('#lrs label:has-text("Bedeutung zählt")').click(); await pg.wait_for_timeout(300)
         await setup(pg, mode='Eintippen', mins='5 Min.')
         # need a single word without alternatives: sentences get no spelling card (J1), and typing

@@ -40,7 +40,7 @@ async def main():
     bb=await pg.locator('.toast').bounding_box(); ok('Toast unten und breit genug', bb['y']>600 and bb['width']>150, bb)
     # paste without separator, english example placeholder
     await pg.click('.brand'); await pg.wait_for_timeout(200)
-    await pg.click('.books .seg:has-text("way2go")'); await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(300)
+    await pg.click('.books .seg:has-text("Best Shots")'); await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(300)
     await pg.click('button:has-text("Text einfügen")'); await pg.wait_for_timeout(100)
     ph=await pg.get_attribute('#pasteform textarea','placeholder'); ok('Beispiel in Buchsprache', 'pencil' in ph, ph.split('\n')[1])
     await pg.fill('#pasteform textarea','the pencil der Bleistift\nthe ruler - das Lineal'); await pg.click('#pasteform button'); await pg.wait_for_timeout(200)

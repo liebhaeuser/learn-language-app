@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { kvGet, kvSet } from './lib/db';
-import { seedBooks } from './lib/seed';
+import { seedBooks, swapEnglishBook } from './lib/seed';
 import { VERSION } from './changelog';
 
 export type Lang = 'fr' | 'en';
@@ -39,6 +39,8 @@ export interface Data {
   newDay?: { d: string; n: Record<string, number> };
   /** version whose "Was ist neu?" page was last opened (new installs start at the current version) */
   seen?: string;
+  /** 1 once the English sample book was switched to "The New Best Shots 1" (see swapEnglishBook) */
+  enSwap?: 1;
 }
 
 export const LANGN: Record<SpeakLang, string> = { fr: 'Französisch', en: 'Englisch', de: 'Deutsch' };
@@ -75,18 +77,20 @@ export function spaced(it: { level?: number; due?: string }, t: string): boolean
 export const DUE_MAX = 10, NEW_PER_DAY = 5;
 export const GOAL_DEFAULT = 10;
 
-export interface GameMeta { id: 'balloons' | 'penalty' | 'memory' | 'scramble' | 'arhunt' | 'maze'; n: string; need: number; d: string }
+export interface GameMeta { id: 'balloons' | 'penalty' | 'memory' | 'scramble' | 'arhunt' | 'maze'; n: string; need: number; d: string; /** not offered in the app for now */ hidden?: boolean }
 export const GAMES: GameMeta[] = [
   { id: 'balloons', n: 'Luftballons', need: 100, d: 'Ballons steigen auf – tippe den mit der richtigen Vokabel an.' },
   { id: 'penalty', n: 'Vokabel-Elfmeter', need: 250, d: 'Schieß den Ball ins Eck mit der richtigen Vokabel.' },
   { id: 'memory', n: 'Memory', need: 400, d: 'Wort und Übersetzung als 3D-Kartenpaare finden.' },
   { id: 'scramble', n: 'Buchstabensalat', need: 900, d: 'Buchstabenwürfel in die richtige Reihenfolge bringen.' },
-  { id: 'arhunt', n: 'Vokabel-Jagd', need: 1200, d: 'Wörter schweben um dich herum – dreh dich mit dem Handy und finde sie.' },
+  { id: 'arhunt', n: 'Vokabel-Jagd', need: 1200, d: 'Wörter schweben um dich herum – dreh dich mit dem Handy und finde sie.', hidden: true },
   { id: 'maze', n: 'Kugel-Labyrinth', need: 1600, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
 ];
+/** Games shown in the app (lists, unlock messages, counts). */
+export const SHOWN_GAMES = GAMES.filter(g => !g.hidden);
 
 function fresh(): Data {
-  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {}, lrs: { ...LRS_OFF } }, sets: {}, games: {}, onboarded: false, seen: VERSION };
+  return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {}, lrs: { ...LRS_OFF } }, sets: {}, games: {}, onboarded: false, seen: VERSION, enSwap: 1 };
 }
 
 /** Points are also kept in localStorage, written synchronously, so a quick reload can't lose them. */
@@ -101,6 +105,7 @@ export async function initStore() {
   if (d && d.v === 1 && Array.isArray(d.books)) data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } };
   if (d && d.seen === undefined) data.seen = '';   // existing users see the "new" hint once
   if (d && d.onboarded === undefined) data.onboarded = true;   // existing users: no first-start questions
+  if (d && !d.enSwap) { data.books = swapEnglishBook(data.books); data.enSwap = 1; }
   try { const lp = Number(localStorage.getItem(PKEY)); if (lp > data.points) data.points = lp; } catch { /* no storage */ }
 }
 const flush = () => { if (saveT !== undefined) { clearTimeout(saveT); saveT = undefined; void kvSet('data', data); } };

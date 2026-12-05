@@ -3,6 +3,14 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.11', date: '2026-12-05', title: 'Neues Englischbuch und besseres Scannen', items: [
+    'Das Englischbuch ist jetzt „The New Best Shots 1“ statt „way2go! 5“. Hast du im alten Beispielbuch noch nichts gelernt, wird es ersetzt. Sonst bleibt es da und das neue Buch kommt dazu.',
+    'Scannen erkennt Vokabelseiten mit drei Spalten (Wort, Beispielsatz, Übersetzung) viel besser: Beispielsätze und Übersetzungen landen beim richtigen Wort, auch wenn sie über mehrere Zeilen gehen.',
+    'Überschriften wie „Introducing yourself“ und die Fußzeile der Seite werden beim Scannen übersprungen. Typische Lesefehler bei Umlauten (z. B. „Héhere“ statt „Höhere“) werden ausgebessert.',
+    'Für Eltern: Die Eltern-Einstellungen sind jetzt versteckt. Tippe in den Einstellungen zehnmal schnell hintereinander auf die Versionsnummer, dann erscheint der Elternbereich. Er bleibt offen, bis die App neu geöffnet wird. Die Rechenaufgabe fällt dafür weg.',
+    'Neu bei den Vokabeln: „Datei importieren“. Eine Textdatei (.txt) oder Tabelle (.csv) mit einer Vokabel pro Zeile – Wort, Beispielsatz und Übersetzung durch Tab oder Strichpunkt getrennt – landet in derselben Prüfansicht wie beim Scannen. Vorhandene Wörter werden nicht doppelt angelegt.',
+    'Die Vokabel-Jagd ist vorerst ausgeblendet.'
+  ] },
   { v: '0.3.10', date: '2026-12-03', title: 'Bildschirm bleibt an', items: [
     'Kugel-Labyrinth: Der Bildschirm geht während des Spiels nicht mehr von selbst aus, auch wenn du länger nichts antippst und nur kippst.'
   ] },

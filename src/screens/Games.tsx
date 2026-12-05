@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { book, GAME_PTS_PER_DAY, GAMES, gameWords, lrsOn, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
-import { addGamePoints, nav, parentGate, setGuard, toast } from '../ui';
+import { book, GAME_PTS_PER_DAY, GAMES, SHOWN_GAMES, gameWords, lrsOn, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
+import { addGamePoints, isParent, nav, parentGate, setGuard, toast } from '../ui';
 import { speak } from '../lib/speech';
 import { SpeakBtn } from './Run';
 import * as I from '../icons';
@@ -25,7 +25,7 @@ export function Games() {
   return <>
     <h2>Spiele</h2>
     <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen. Aus Spielen zählen höchstens {GAME_PTS_PER_DAY} Punkte pro Tag.</p>
-    <div className="games">{GAMES.map(g => {
+    <div className="games">{SHOWN_GAMES.map(g => {
       const u = unlocked(g);
       return <div key={g.id} className={'game' + (u ? '' : ' locked')} onClick={u ? undefined : () => toast('Noch ' + (g.need - d.points) + ' Punkte bis ' + g.n + ' – lern weiter!', 3000, { label: 'Lernen', fn: () => nav('setup') })}>
         <div className="gart">{I.ART[g.id]}</div>
@@ -39,7 +39,7 @@ export function Games() {
     <div className="acts" style={{ justifyContent: 'center', marginTop: 16 }}>
       {d.demo
         ? <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = false; })}>Sperre wieder einschalten</button>
-        : GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => parentGate(() => store.update(dd => { dd.demo = true; }))}>Für Eltern: alle Spiele freischalten</button>}
+        : isParent() && SHOWN_GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => parentGate(() => store.update(dd => { dd.demo = true; }))}>Für Eltern: alle Spiele freischalten</button>}
     </div>
   </>;
 }

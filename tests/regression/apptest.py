@@ -110,8 +110,9 @@ async def main():
     await pg.click('button:has-text("Stattdessen Text einfügen")'); await pg.wait_for_timeout(200)
     ok('Text-einfügen-Feld offen', await pg.locator('#pasteform textarea').count()==1)
     # games unlock + stub error
-    await pg.click('.gear'); await pg.click('.card button:has-text("alle Spiele freischalten")')
-    await pg.click('.tabs [data-tab=games]'); ok('6 Spiele spielbar', await pg.locator('.game button:has-text("Spielen")').count()==6)
+    await pg.click('.gear'); ok('Spiele-Freischaltung ohne Elternbereich versteckt', await pg.locator('.card button:has-text("alle Spiele freischalten")').count()==0)
+    await parent_unlock(pg); await pg.click('.card button:has-text("alle Spiele freischalten")')
+    await pg.click('.tabs [data-tab=games]'); ok('5 Spiele spielbar (Vokabel-Jagd ausgeblendet)', await pg.locator('.game button:has-text("Spielen")').count()==5 and await pg.locator('.game:has-text("Vokabel-Jagd")').count()==0)
     await pg.locator('.game button:has-text("Spielen")').nth(1).click(); await pg.wait_for_timeout(500)
     ok('Spiel ohne 3D-Bibliothek: Hinweis', 'nicht geladen werden' in await pg.inner_text('main'))
     await pg.click('button:has-text("Beenden")'); await pg.wait_for_timeout(200); ok('Zurück zu Spielen', await pg.locator('.games').count()==1)

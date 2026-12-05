@@ -26,6 +26,8 @@ reuses a server already listening there.
   simulate later days for spaced repetition.
 - `chk4.mjs` / `chk5.mjs` print `markDiff` results for manual inspection
   (the runner only checks that they run).
+- `scanparse.mjs` checks the scan parser (`parseOCR`) on synthetic three-column OCR output;
+  the runner runs it with Node.
 - `build-container.mjs` is the old sandbox-only esbuild bundle; the runner does
   not use it.
 

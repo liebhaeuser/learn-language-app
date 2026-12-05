@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { sayMode } from './Run';
-import { GAMES, GOAL_DEFAULT, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang, type SayAnswer } from '../state';
-import { ask, go, nav, parentGate, toast } from '../ui';
+import { SHOWN_GAMES, GOAL_DEFAULT, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang, type SayAnswer } from '../state';
+import { ask, go, nav, parentGate, setParent, toast, useParent, versionTap } from '../ui';
 import { VERSION } from '../changelog';
 import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
@@ -14,6 +14,7 @@ const SAY: [SayAnswer, string][] = [['always', 'Immer'], ['wrong', 'Nur bei Fehl
 export function Settings() {
   const d = useData();
   const [, force] = useState(0);
+  const parent = useParent();
   const [prog, setProg] = useState<Partial<Record<SpeakLang, number>>>({});
   const [size, setSize] = useState<Partial<Record<SpeakLang, number>>>({});
   useEffect(() => onSpeechChange(() => force(x => x + 1)), []);
@@ -82,15 +83,20 @@ export function Settings() {
     <LrsCard />
     <section className="card">
       <h3>Spiele</h3>
-      <p className="note" style={{ marginTop: 6 }}>Spiele werden mit Punkten freigeschaltet: {GAMES.map(g => g.n + ' ab ' + g.need).join(', ')}.</p>
-      <button className="btn ghost" onClick={() => d.demo ? store.update(dd => { dd.demo = false; }) : parentGate(() => store.update(dd => { dd.demo = true; }))}>{d.demo ? 'Spiele-Sperre wieder einschalten' : 'Für Eltern: alle Spiele freischalten'}</button>
+      <p className="note" style={{ marginTop: 6 }}>Spiele werden mit Punkten freigeschaltet: {SHOWN_GAMES.map(g => g.n + ' ab ' + g.need).join(', ')}.</p>
+      {(d.demo || parent) && <button className="btn ghost" onClick={() => d.demo ? store.update(dd => { dd.demo = false; }) : parentGate(() => store.update(dd => { dd.demo = true; }))}>{d.demo ? 'Spiele-Sperre wieder einschalten' : 'Für Eltern: alle Spiele freischalten'}</button>}
     </section>
+    {parent && <section className="card" id="parents">
+      <h3>Elternbereich</h3>
+      <p className="note" style={{ marginTop: 6 }}>Freigeschaltet bis die App neu geöffnet wird. Hier und unter „Leichter lesen &amp; schreiben“ kannst du jetzt die Einstellungen für Eltern ändern.</p>
+      <button className="btn ghost" onClick={() => setParent(false)}>Elternbereich wieder sperren</button>
+    </section>}
     <section className="card">
       <h3>Alles zurücksetzen</h3>
       <p className="note" style={{ marginTop: 6 }}>Löscht alle Bücher, Vokabeln, Punkte und Einstellungen auf diesem Gerät. Das lässt sich nicht rückgängig machen.</p>
       <button className="btn ghost danger" onClick={() => ask('Wirklich alles zurücksetzen? Alle Bücher, Vokabeln, Punkte und Einstellungen gehen verloren.', 'Zurücksetzen', () => { store.reset(); nav('home'); toast('Zurückgesetzt'); })}>Alles zurücksetzen …</button>
     </section>
-    <p className="note">Version {VERSION} · <button className="linkbtn" onClick={() => go('news')}>Was ist neu?</button></p>
+    <p className="note"><span id="ver" onClick={versionTap}>Version {VERSION}</span> · <button className="linkbtn" onClick={() => go('news')}>Was ist neu?</button></p>
     <p className="note">Alle Daten bleiben auf diesem Gerät. Installiere die App über das Browser-Menü („App installieren“ bzw. „Zum Home-Bildschirm“), damit sie offline funktioniert und Daten nicht vom Browser gelöscht werden.</p>
   </>;
 }
@@ -100,9 +106,10 @@ export function Settings() {
 function LrsCard() {
   const d = useData(), L = d.settings.lrs;
   const set = (p: Partial<Lrs>) => store.update(dd => { dd.settings.lrs = { ...dd.settings.lrs, ...p }; });
+  const parent = useParent();
   const grading = (fn: () => void) => (L.kidMayGrade ? fn() : parentGate(fn));
-  const sw = (k: keyof Lrs, label: string, onChange?: (v: boolean) => void) =>
-    <label><input type="checkbox" role="switch" checked={!!L[k]} onChange={e => (onChange ? onChange(e.target.checked) : set({ [k]: e.target.checked } as Partial<Lrs>))} /> {label}</label>;
+  const sw = (k: keyof Lrs, label: string, onChange?: (v: boolean) => void, locked = false) =>
+    <label><input type="checkbox" role="switch" checked={!!L[k]} disabled={locked} onChange={e => (onChange ? onChange(e.target.checked) : set({ [k]: e.target.checked } as Partial<Lrs>))} /> {label}</label>;
   return <section className="card" id="lrs">
     <h3>Leichter lesen &amp; schreiben</h3>
     <p className="note" style={{ marginTop: 6 }}>Mehr Vorlesen, kein Zeitdruck, ruhigere Darstellung. Auf Wunsch zählt die Bedeutung mehr als die Rechtschreibung.</p>
@@ -121,8 +128,8 @@ function LrsCard() {
       <h4>Bewertung</h4>
       <p className="note">Beim Eintippen zählen lautähnliche Schreibweisen, fehlende Akzente und kleine Tippfehler als richtig, mit vollen Punkten. Die richtige Schreibweise wird gezeigt und vorgelesen. Ein falscher Artikel bleibt ein Fehler.</p>
       <div className="setts">
-        {sw('lenient', 'Bedeutung zählt mehr als Rechtschreibung' + (L.kidMayGrade ? '' : ' (Eltern)'), v => grading(() => set({ lenient: v, meaning: v })))}
-        {sw('kidMayGrade', 'Kind darf die Bewertung selbst umschalten (ab ca. 14)', v => parentGate(() => set({ kidMayGrade: v })))}
+        {sw('lenient', 'Bedeutung zählt mehr als Rechtschreibung' + (L.kidMayGrade ? '' : ' (Eltern)'), v => grading(() => set({ lenient: v, meaning: v })), !L.kidMayGrade && !parent)}
+        {parent && sw('kidMayGrade', 'Kind darf die Bewertung selbst umschalten (ab ca. 14)', v => parentGate(() => set({ kidMayGrade: v })))}
       </div>
     </>}
   </section>;

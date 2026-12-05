@@ -17,3 +17,10 @@ async def advance(pg):
     if await pg.locator('#nx').count():
         await pg.click('#nx')
     await pg.wait_for_timeout(150)
+
+async def parent_unlock(pg, base='http://127.0.0.1:8765/'):
+    """Unlock the parents area: tap the version number in the settings 10 times (in-memory, lost on reload)."""
+    await pg.goto(base + '#settings'); await pg.wait_for_timeout(300)
+    for _ in range(10):
+        await pg.click('#ver')
+    await pg.wait_for_timeout(200)

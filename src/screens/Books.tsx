@@ -91,7 +91,7 @@ export function Books() {
         toast('„' + t + '“ angelegt – jetzt Vokabeln scannen oder eintippen.', 4000);
         nav('words');
       }}>
-        <label>Name<input value={title} onChange={e => setTitle(e.target.value)} placeholder="z. B. way2go! 6" required /></label>
+        <label>Name<input value={title} onChange={e => setTitle(e.target.value)} placeholder="z. B. The New Best Shots 2" required /></label>
         <label>Sprache<select value={lang} onChange={e => setLang(e.target.value as Lang)}>
           {LANGS.map(l => <option key={l} value={l}>{LANGN[l]}</option>)}</select></label>
         <label>Erstes Kapitel<input value={first} onChange={e => setFirst(e.target.value)} placeholder="Kapitel 1" /></label>

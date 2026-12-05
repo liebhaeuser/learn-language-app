@@ -3,7 +3,7 @@ import { book, LANGN, store, sureLevel, useData, type Book, type Chapter, type I
 import { ask, nav, toast } from '../ui';
 import { isSent, norm, uid } from '../lib/text';
 import { warmAudio } from '../lib/speech';
-import { parseText, splitLine } from '../lib/scanParse';
+import { parseFile, parseText, splitLine } from '../lib/scanParse';
 import { SpeakBtn } from './Run';
 import { scanFromFile, scanFromRows, takeOpenPaste } from './Scan';
 import * as I from '../icons';
@@ -20,6 +20,18 @@ export function Words() {
   const pasteRef = useRef<HTMLTextAreaElement>(null);
 
   const onFile = (f?: File | null) => { if (f) scanFromFile(f, chap); };
+  /** Text or CSV file with one entry per line; opens the same review list as a scan. */
+  const onTextFile = async (f?: File | null) => {
+    if (!f) return;
+    if (f.size > 2e6) { toast('Die Datei ist zu groß.'); return; }
+    const buf = await f.arrayBuffer();
+    let txt: string;
+    // UTF-8 first; files saved by Excel on Windows are often Windows-1252
+    try { txt = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { txt = new TextDecoder('windows-1252').decode(buf); }
+    const rows = parseFile(f.name, txt);
+    if (!rows.length) { toast('Keine Vokabeln in der Datei gefunden. Eine pro Zeile, z. B. „la rue - die Straße“.', 4000); return; }
+    scanFromRows(rows, chap);
+  };
   const del = (cid: string, id: string) => {
     const c = b.chapters.find(x => x.id === cid)!; const idx = c.items.findIndex(i => i.id === id); const it = c.items[idx];
     store.update(() => { c.items.splice(idx, 1); });
@@ -38,7 +50,7 @@ export function Words() {
     <div className="wordsh"><h2>Vokabeln · {b.title}</h2><button className="btn ghost sm" onClick={() => nav('books')}>Buch wechseln</button></div>
     <section className="card scan">
       <h3>Seite scannen</h3>
-      <p>Fotografiere eine Vokabelseite. Die App erkennt Wort, Beispielsatz und Übersetzung – du prüfst alles, bevor es gespeichert wird.</p>
+      <p>Fotografiere eine Vokabelseite oder importiere eine Textdatei. Die App erkennt Wort, Beispielsatz und Übersetzung – du prüfst alles, bevor es gespeichert wird.</p>
       <div className="add scanbar">
         <select id="scanch" aria-label="Ziel-Kapitel" value={chap} onChange={e => setTarget(e.target.value)}>
           {b.chapters.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
@@ -46,6 +58,8 @@ export function Words() {
         <input type="file" id="scanf" accept="image/*" capture="environment" className="sr" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
         <label className="btn ghost" htmlFor="scanf2">Bild wählen</label>
         <input type="file" id="scanf2" accept="image/*" className="sr" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <label className="btn ghost" htmlFor="txtf">Datei importieren</label>
+        <input type="file" id="txtf" accept=".txt,.csv,.tsv,text/plain,text/csv" className="sr" onChange={e => { void onTextFile(e.target.files?.[0]); e.target.value = ''; }} />
         <button className="btn ghost" onClick={() => { setPaste(true); setTimeout(() => pasteRef.current?.focus(), 30); }}>Text einfügen</button>
         <button className="btn ghost" onClick={() => {
           const sec = document.getElementById('ch-' + chap); const inp = sec?.querySelector<HTMLInputElement>('input[name=term]');

@@ -43,6 +43,7 @@ for t in "${TESTS[@]}"; do
   fi
 done
 for f in chk4 chk5; do node "$HERE/$f.mjs" >/dev/null || bad+=("$f"); done
+node "$HERE/scanparse.mjs" >/dev/null || bad+=("scanparse")
 
 echo "----"; echo "$((total - total_fail))/$total checks passed"
 [ ${#bad[@]} -eq 0 ] || { echo "Problems in: ${bad[*]}"; exit 1; }

@@ -110,7 +110,7 @@ async def main():
         pg.on('dialog', lambda d: asyncio.ensure_future(dlg(d)))
         await pg.route('**/*', lambda r: r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
         await pg.goto(BASE); await pg.wait_for_timeout(700)
-        await pg.click('.wbook:has-text("%s")' % ('way2go' if BOOKID == 'en' else 'Découvertes'))
+        await pg.click('.wbook:has-text("%s")' % ('Best Shots' if BOOKID == 'en' else 'Découvertes'))
         await pg.click('.welcome button:has-text("Ja, manchmal")' if LRS else '.welcome button:has-text("Nein")'); await pg.wait_for_timeout(500)
         if BOOKID == 'fr':   # make sure the right book is current
             pass

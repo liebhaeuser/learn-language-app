@@ -1,7 +1,7 @@
 # Vokabeltraining – Sprachen Lern-App
 
 Browser-App (PWA) für 10–16-Jährige (5.–10. Schulstufe) zum Vokabellernen für
-**Englisch (way2go! 5)** und **Französisch (Découvertes 1)**.
+**Englisch (The New Best Shots 1)** und **Französisch (Découvertes 1)**.
 
 - Vokabeln aus dem Buch **scannen** (Foto → Texterkennung mit Tesseract.js) oder einfügen
 - Organisation nach **Kapiteln**

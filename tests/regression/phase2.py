@@ -90,7 +90,7 @@ async def main():
         pg.on('dialog', lambda d: asyncio.ensure_future(d.dismiss()))
         await pg.route('**/*', lambda r: r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
         await pg.goto(BASE); await pg.wait_for_timeout(700)
-        await pg.click('.wbook:has-text("way2go")'); await pg.click('.welcome button:has-text("Ja, manchmal")'); await pg.wait_for_timeout(300)
+        await pg.click('.wbook:has-text("Best Shots")'); await pg.click('.welcome button:has-text("Ja, manchmal")'); await pg.wait_for_timeout(300)
 
         # ---- A: Heute dran, first day: only new words
         t = await pg.inner_text('#today')

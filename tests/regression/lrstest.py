@@ -50,8 +50,11 @@ async def main():
     ok('Lese-/Hörhilfen an', all(on), on)
     ok('Bewertung noch aus', not await pg.locator('#lrs label:has-text("Bedeutung zählt") input').is_checked())
     ok('Abstände aktiv (body.lrs-read)', await pg.evaluate("document.body.classList.contains('lrs-read')"))
+    ok('Bewertung ohne Elternbereich gesperrt', await pg.locator('#lrs label:has-text("Bedeutung zählt") input').is_disabled())
+    ok('Kind-darf-Schalter ohne Elternbereich versteckt', await pg.locator('#lrs label:has-text("Kind darf")').count()==0)
+    await parent_unlock(pg)
     await pg.locator('#lrs label:has-text("Bedeutung zählt") input').click(); await pg.wait_for_timeout(300)
-    ok('Bewertung: Rechenaufgabe gestellt', len(dialogs)==1)
+    ok('Bewertung: keine Rechenaufgabe mehr', len(dialogs)==0)
     ok('Bewertung danach an', await pg.locator('#lrs label:has-text("Bedeutung zählt") input').is_checked())
     await pg.screenshot(path=os.path.join(OUT, "lrs_settings.png"), full_page=True)
     # run in LRS
