@@ -3,6 +3,9 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.12', date: '2026-12-05', title: 'Vorlesen ohne Klammern', items: [
+    'Hinweise in Klammern wie „(verb + -ing)“ oder „(name of school)“ und Auslassungspunkte „…“ werden beim Vorlesen weggelassen. Auf dem Bildschirm stehen sie weiterhin.'
+  ] },
   { v: '0.3.11', date: '2026-12-05', title: 'Neues Englischbuch und besseres Scannen', items: [
     'Das Englischbuch ist jetzt „The New Best Shots 1“ statt „way2go! 5“. Hast du im alten Beispielbuch noch nichts gelernt, wird es ersetzt. Sonst bleibt es da und das neue Buch kommt dazu.',
     'Scannen erkennt Vokabelseiten mit drei Spalten (Wort, Beispielsatz, Übersetzung) viel besser: Beispielsätze und Übersetzungen landen beim richtigen Wort, auch wenn sie über mehrere Zeilen gehen.',

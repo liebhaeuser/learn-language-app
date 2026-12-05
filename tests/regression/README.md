@@ -28,6 +28,7 @@ reuses a server already listening there.
   (the runner only checks that they run).
 - `scanparse.mjs` checks the scan parser (`parseOCR`) on synthetic three-column OCR output;
   the runner runs it with Node.
+- `speaktext.mjs` checks `spokenText` (bracketed notes and "…" are not read aloud); run by the runner.
 - `build-container.mjs` is the old sandbox-only esbuild bundle; the runner does
   not use it.
 

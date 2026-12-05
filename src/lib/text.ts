@@ -214,3 +214,15 @@ function markChars(typed: string, ans: string): Marks | null {
     : (/ie/.test(y) && /ei/.test(x)) || (/ei/.test(y) && /ie/.test(x)) ? 'ie oder ei? Schau genau auf die Reihenfolge der Buchstaben.' : undefined;
   return { segs, hint };
 }
+
+/** Text as it is read aloud: notes in brackets ("to enjoy … (verb + -ing)", "[sb]") and "…" placeholders are
+    not spoken. Brackets inside a word ("Klassen(zimmer)-Routine") only lose the bracket characters. */
+export function spokenText(t: string): string {
+  const s = (t || '')
+    .replace(/(^|\s)[([][^)\]]*[)\]]/g, '$1')     // "(name of school)" after a space or at the start
+    .replace(/[()[\]]/g, '')                        // brackets inside a word
+    .replace(/…|\.{3}/g, ' ')
+    .replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim()
+    .replace(/^[,;:\s]+|[,;:\s]+$/g, '');
+  return s || (t || '').replace(/[()[\]…]/g, '').trim();
+}

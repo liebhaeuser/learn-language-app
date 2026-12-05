@@ -2,6 +2,7 @@
    Aufnahmen werden je Text gespeichert. Reserve: die Sprachausgabe des Geräts (Web Speech API). */
 import { audioGet, audioPut } from './db';
 import { store, type SpeakLang } from '../state';
+import { spokenText } from './text';
 
 /* ---------- Web Speech (Reserve) ---------- */
 const WS_LANG: Record<SpeakLang, string> = { fr: 'fr-FR', en: 'en-GB', de: 'de-DE' };
@@ -123,7 +124,8 @@ export async function installVoice(l: SpeakLang, onProgress: (f: number) => void
   ready.add(id); changed();
   return id;
 }
-async function piperWav(text: string, l: SpeakLang): Promise<Blob | null> {
+async function piperWav(raw: string, l: SpeakLang): Promise<Blob | null> {
+  const text = spokenText(raw);
   const id = store.get().settings.voices[l];
   if (!store.get().settings.piper || !id || !ready.has(id)) return null;
   const key = id + '|' + text;
@@ -163,7 +165,8 @@ let lastSaid = '';
 export const getLastSaid = () => lastSaid;
 const warned = new Set<string>();
 
-function play(text: string, l: SpeakLang, slow: boolean): Promise<void> {
+function play(raw: string, l: SpeakLang, slow: boolean): Promise<void> {
+  const text = spokenText(raw);
   return new Promise<void>(res => {
     let done = false;
     const fin = () => { if (!done) { done = true; res(); } };
