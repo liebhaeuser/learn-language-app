@@ -1,7 +1,7 @@
 {
   "name": "learn-language-app",
   "private": true,
-  "version": "0.3.15",
+  "version": "0.3.16",
   "type": "module",
   "description": "Vokabel-Lern-App für 10–16-Jährige: Scannen, Lernen in Timeboxes, Sprachausgabe mit Piper, 3D-Spiele",
   "scripts": {

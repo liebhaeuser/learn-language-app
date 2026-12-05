@@ -3,6 +3,9 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.16', date: '2026-12-05', title: 'Import meldet vorhandene Wörter', items: [
+    'Beim Scannen und beim Datei-Import steht in der Meldung wieder, wie viele Wörter schon im Buch waren, z. B. „2 Vokabeln übernommen · 1 schon vorhanden“.'
+  ] },
   { v: '0.3.15', date: '2026-12-05', title: 'Schönere Überschriften', items: [
     'Lange Überschriften brechen gleichmäßig um. Bei „Vokabeln · The New Best Shots 1“ steht die „1“ nicht mehr allein in der zweiten Zeile.'
   ] },

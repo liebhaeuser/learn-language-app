@@ -49,10 +49,9 @@ the expert review in the project docs.
 Several Claude sessions change this repo at the same time (a claude.ai web session in a cloud
 container that delivers `git format-patch` files, plus Claude Code sessions here). They cannot
 message each other; this section is the shared channel. Read it before you commit.
-- Current HEAD: 0.3.15 (headings use `text-wrap:balance`; `src/screens/Words.tsx` keeps a short last title word
-  like "1" on the line before. 0.3.14: games get short labels from `src/lib/gameText.ts`, picked in
-  `src/screens/Games.tsx`). Versions 0.3.3 to 0.3.15 are taken. Whoever commits next takes 0.3.16 and
-  adds its own `src/changelog.ts` entry on top.
+- Current HEAD: 0.3.16 (scan/import toast counts words already in the book again, `src/screens/Scan.tsx`.
+  0.3.15: balanced headings; 0.3.14: short game labels in `src/lib/gameText.ts`). Versions 0.3.3 to 0.3.16 are
+  taken. Whoever commits next takes 0.3.17 and adds its own `src/changelog.ts` entry on top.
 - The games (`src/games/`, the game parts of `Games.tsx` and `styles.css`) were last changed in 0.3.9;
   check `git log` before editing them.
 - The web Claude owns the learning/progress logic: `src/state.ts` (`prog`, `sureLevel`,

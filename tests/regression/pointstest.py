@@ -25,10 +25,12 @@ async def main():
     await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
     await pg.click('.chip.mode:has-text("Karteikarten")'); await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     p0=int(await pg.inner_text('#ptsN'))
+    steps=[]; pp=p0
     for k in range(22):
-      if not await pg.locator('#q button:has-text("Umdrehen")').count(): break
-      await pg.click('#q button:has-text("Umdrehen")'); await pg.click('#q button:has-text("Gewusst")'); await advance(pg)
-    p1=int(await pg.inner_text('#ptsN')); ok('Karteikarten: höchstens 15 Punkte pro Runde', p1-p0==15, p1-p0)
+      if not await pg.locator('#q button:has-text("Umdrehen")').count(): steps.append('stop:'+(await pg.inner_text('main'))[:40].replace(chr(10),' ')); break
+      await pg.click('#q button:has-text("Umdrehen")'); await pg.click('#q button:has-text("Gewusst")'); await pg.wait_for_timeout(150)
+      pn=int(await pg.inner_text('#ptsN')); steps.append(pn-pp); pp=pn; await advance(pg)
+    p1=int(await pg.inner_text('#ptsN')); ok('Karteikarten: höchstens 15 Punkte pro Runde', p1-p0==15, (p1-p0, steps))
     lv=await levels(pg); ok('Karteikarten: höchstens Stufe 1 an einem Tag (max +1/Tag)', max(lv)<=1, max(lv))
     await pg.click('.runtop button:has-text("Beenden")'); await pg.click('.modal button:has-text("Beenden")'); await pg.wait_for_timeout(300)
     r=await pg.inner_text('main'); ok('kein Zeitbonus für Karteikarten-Runde', '20 Bonuspunkte' not in r)

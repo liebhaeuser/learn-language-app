@@ -37,9 +37,15 @@ async def main():
     await pg.click('.chip.mode:has-text("Eintippen")'); await pg.click('.chip:has-text("Deutsch →")'); await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     async def type_slip():
       ask=(await pg.inner_text('.ask')).strip(); sol=M.get(ask,'')
+      # one typo counts as "almost" only in answers longer than 4 letters: answer short ones correctly and go on
+      for _ in range(12):
+        if len(sol) > 4: break
+        await pg.fill('#ti', sol); await pg.click('.tf button'); await pg.wait_for_timeout(200); await advance(pg)
+        ask=(await pg.inner_text('.ask')).strip(); sol=M.get(ask,'')
+      pb=int(await pg.inner_text('#ptsN'))
       await pg.fill('#ti', slip(sol) if sol else 'zzz'); await pg.click('.tf button'); await pg.wait_for_timeout(200)
-      return sol
-    p0=int(await pg.inner_text('#ptsN')); sol=await type_slip(); p1=int(await pg.inner_text('#ptsN'))
+      return sol, pb
+    sol,p0=await type_slip(); p1=int(await pg.inner_text('#ptsN'))
     fb=await pg.inner_text('#fb'); ok('Normalmodus: Tippfehler = Fast richtig, halbe Punkte', 'Richtig ist' in fb and p1-p0 == 10, (sol, fb.split(chr(10))[0], p1-p0))
     await pg.click('.runtop button:has-text("Beenden")'); await pg.click('.modal button:has-text("Beenden")'); await pg.wait_for_timeout(300)
     # enable LRS
@@ -62,7 +68,7 @@ async def main():
     await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     ok('Uhr ausgeblendet', await pg.locator('#tleft').count()==0)
     ok('Lautsprecher bei deutscher Frage', await pg.locator('.ask button').count()==1)
-    p2=int(await pg.inner_text('#ptsN')); sol=await type_slip(); p3=int(await pg.inner_text('#ptsN'))
+    sol,p2=await type_slip(); p3=int(await pg.inner_text('#ptsN'))
     fb=await pg.inner_text('#fb')
     ok('LRS: Tippfehler = richtig, volle Punkte', 'So schreibt man es' in fb and p3-p2>=20, (sol, p3-p2))
     ok('eigene Falschschreibung nicht gezeigt', 'Deine Antwort' not in fb)

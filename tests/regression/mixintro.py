@@ -13,6 +13,24 @@ async def item_by_term(pg, term):
                 if i['term'] == term: return i
     return None
 
+async def play_on(pg, intros):
+    """Answer the rest of the round; counts intro cards per word and self-rated cards (in intros['__cards'])."""
+    cards = 0
+    for _ in range(25):
+        if await pg.locator('#nx').count():
+            try: await pg.click('#nx', timeout=2000)
+            except Exception: pass   # the app may have moved on by itself
+            await pg.wait_for_timeout(150)
+        if not await pg.locator('#q').count(): break
+        if await pg.locator('#q.intro').count():
+            t = (await pg.inner_text('#q .ask')).strip().split('\n')[0].strip(); intros[t] = intros.get(t, 0) + 1
+            await pg.click('#introNext'); await pg.wait_for_timeout(150)
+            if not await pg.locator('#q').count(): break
+            if not (await pg.locator('.opt').count() >= 2 or await pg.locator('#pool .tok').count() > 0): cards += 100
+        if await pg.locator('#q button:has-text("Umdrehen")').count(): cards += 1
+        await solve(pg, True); await pg.wait_for_timeout(200)
+    intros['__cards'] = cards
+
 async def m():
     async with async_playwright() as p:
         b = await p.chromium.launch(**LAUNCH)
@@ -38,18 +56,12 @@ async def m():
         ok('M9 "Neues Wort" zählt nicht als Frage', '1 von 20' in await pg.inner_text('#tleft'), await pg.inner_text('#tleft'))
         # play on: never a self-rated card, every word introduced at most once
         intros, cards = {}, 0
-        await solve(pg, True); await pg.wait_for_timeout(200)
-        for _ in range(25):
-            if await pg.locator('#nx').count(): await pg.click('#nx'); await pg.wait_for_timeout(150)
-            if not await pg.locator('#q').count(): break
-            if await pg.locator('#q.intro').count():
-                t = (await pg.inner_text('#q .ask')).strip().split('\n')[0].strip(); intros[t] = intros.get(t, 0) + 1
-                await pg.click('#introNext'); await pg.wait_for_timeout(150)
-                ok_mc = await pg.locator('.opt').count() >= 2 or await pg.locator('#pool .tok').count() > 0
-                if not ok_mc: cards += 100
-            if await pg.locator('#q button:has-text("Umdrehen")').count(): cards += 1
-            if not await pg.locator('#q').count(): break
-            await solve(pg, True); await pg.wait_for_timeout(200)
+        try:
+          await solve(pg, True); await pg.wait_for_timeout(200)
+          await play_on(pg, intros)
+        except Exception as e:
+          ok('M10a Runde weiterspielen ohne Fehler', False, (type(e).__name__, str(e)[:160], (await pg.inner_text('main'))[:80].replace(chr(10), ' ')))
+        cards = intros.pop('__cards', 0)
         intros[term] = intros.get(term, 0) + 1
         ok('M10 keine Karteikarten im Mix', cards == 0, cards)
         ok('M11 jedes Wort höchstens einmal "Neues Wort"', all(v == 1 for v in intros.values()), intros)

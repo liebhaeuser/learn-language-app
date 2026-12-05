@@ -54,8 +54,9 @@ function apply() {
   store.update(() => {
     for (const r of SCAN!.rows) {
       const term = r.term.trim(), tr = r.tr.trim();
-      if (!r.on || !term || !tr) continue;
-      if (have.has(norm(term))) { dup++; continue; }
+      // rows already in the book come unchecked; count them for the message before skipping unchecked rows
+      if (term && have.has(norm(term))) { if (r.on || r.dup) dup++; continue; }
+      if (!r.on || !tr) continue;
       const ex = r.ex.trim();
       c.items.push({ id: uid(), kind: isSent(term) ? 'sentence' : 'word', term, tr, level: 0, ...(ex ? { ex } : {}) });
       have.add(norm(term)); added.push(term); n++;
