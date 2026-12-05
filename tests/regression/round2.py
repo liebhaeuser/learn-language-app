@@ -75,7 +75,7 @@ async def main():
     ok('Datei-Import: vorhandenes Wort markiert', await pg.locator('.srow .why:has-text("schon im Buch")').count()==1)
     ok('Datei-Import: Beispielsatz übernommen', await pg.locator('.srow >> nth=1 >> input.exi').input_value()=='His skin was pale.')
     await pg.click('#scapply'); await pg.wait_for_timeout(300)
-    ok('Datei-Import: 2 übernommen, 1 vorhanden', '2 Vokabeln übernommen' in await pg.inner_text('#toast') and '1 schon vorhanden' in await pg.inner_text('#toast'), await pg.inner_text('#toast'))
+    ok('Datei-Import: 2 übernommen, 1 vorhanden', '2 Vokabeln übernommen' in await pg.inner_text('.toast') and '1 schon vorhanden' in await pg.inner_text('.toast'), await pg.inner_text('.toast'))
     # parents area: 10 taps on the version number
     await pg.goto('http://127.0.0.1:8765/#games'); await pg.wait_for_timeout(300)
     ok('Spiele-Freischaltung ohne Elternbereich versteckt', await pg.locator('button:has-text("alle Spiele freischalten")').count()==0)
@@ -94,5 +94,6 @@ async def main():
     await pg.goto('http://127.0.0.1:8765/#settings'); await pg.wait_for_timeout(200)
     ok('keine JS-Fehler', not errs, errs[:3])
     await b.close()
-  print('\n'.join(res))
-asyncio.run(main())
+# results also when the script stops early (an exception would hide all PASS/FAIL lines)
+try: asyncio.run(main())
+finally: print('\n'.join(res))

@@ -7,7 +7,8 @@ async def m():
         ctx, pg, errs = await newpage(b, lrs=False)
         ok('N1 neue Installation: kein Neu-Hinweis', await pg.locator('#newv').count()==0)
         await pg.goto(BASE+'#settings'); await pg.wait_for_timeout(300)
-        ok('N2 Version in Einstellungen', 'Version 0.3.9' in await pg.inner_text('main'))
+        ver = json.load(open(os.path.join(REPO, 'package.json')))['version']
+        ok('N2 Version in Einstellungen', 'Version ' + ver in await pg.inner_text('main'), ver)
         # simulate existing user without "seen"
         await pg.wait_for_timeout(500)
         await pg.evaluate("""() => new Promise(res => { const r = indexedDB.open('vokabeltraining', 1); r.onsuccess = () => { const tx = r.result.transaction('kv','readwrite'); const s = tx.objectStore('kv'); const g = s.get('data'); g.onsuccess = () => { const d = g.result; delete d.seen; s.put(d,'data'); tx.oncomplete = () => res(); }; }; })""")
