@@ -28,7 +28,7 @@ async def main():
       if i>0: await pg.goto('http://127.0.0.1:8765/#books'); await pg.wait_for_timeout(300)
       await pg.fill('.newbook input >> nth=0', t); await pg.select_option('.newbook select', l)
       await pg.click('.newbook button'); await pg.wait_for_timeout(300)
-      ok('Neues Buch → Vokabeln: '+t, t in await pg.inner_text('h2'))
+      ok('Neues Buch → Vokabeln: '+t, t in (await pg.inner_text('h2')).replace('\u00a0', ' '))
     # Duplikat
     await pg.goto('http://127.0.0.1:8765/#books'); await pg.wait_for_timeout(300)
     await pg.fill('.newbook input >> nth=0', 'WAY2GO! 6'); await pg.click('.newbook button'); await pg.wait_for_timeout(200)

@@ -49,6 +49,8 @@ def wrong_order(tiles, order):
 async def solve(pg, correct=True):
     """Answer the current question; returns the mode. "New word" cards in the mix are skipped first."""
     await skip_intro(pg)
+    try: await pg.wait_for_selector('#q .opt, #q #ti, #q #pool .tok, #q button:has-text("Umdrehen"), #q .opt', timeout=3000)
+    except Exception: pass
     q = pg.locator('#q')
     if await q.locator('button:has-text("Umdrehen")').count():
         await q.locator('button:has-text("Umdrehen")').click()
@@ -70,7 +72,7 @@ async def solve(pg, correct=True):
         if not correct: order = wrong_order(tiles, order)
         for i in order: await pg.locator('#pool .tok').nth(i).click()
         await pg.click('#bc'); return 'build'
-    raise Exception('unknown question: ' + ask)
+    raise Exception('unknown question: ' + ask + ' | ' + (await pg.locator('#q').first.inner_html())[:300])
 
 async def run_all(pg, correct=True, maxn=40):
     n = 0
@@ -95,30 +97,30 @@ async def main():
 
         # ---- A: Heute dran, first day: only new words
         t = await pg.inner_text('#today')
-        ok('A1 Karte Heute dran vorhanden, 5 neue', '5 neue' in t and 'Los – 5 Wörter' in t, t.replace('\n', ' | '))
+        ok('A1 Karte Heute dran vorhanden, 3 neue (LRS)', '3 neue' in t and 'Los – 3 Wörter' in t, t.replace('\n', ' | '))
         ok('A2 LRS: Tagesziel ohne Zähler', 'Heute geübt: 0 Wörter' in t and await pg.locator('#today .bar').count() == 0, t.replace('\n', ' | '))
         p0 = int(await pg.inner_text('#ptsN'))
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
-        ok('A3 neue Wörter als Karte, Label "Neu"', 'Neu' in await pg.inner_text('#q .mode') and await pg.locator('#q button:has-text("Umdrehen")').count() == 1)
+        ok('A3 neue Wörter: Karte "Neues Wort", kein Selbsttest', await pg.locator('#q.intro').count() == 1 and await pg.locator('#q button:has-text("Umdrehen")').count() == 0)
         n = await run_all(pg)
-        ok('A4 5 Fragen, dann Ergebnis "Heute dran – geschafft!"', n == 5 and 'Heute dran – geschafft!' in await pg.inner_text('h2'), n)
+        ok('A4 3 Fragen, dann Ergebnis "Heute dran – geschafft!"', n == 3 and 'Heute dran – geschafft!' in await pg.inner_text('h2'), n)
         p1 = int(await pg.inner_text('#ptsN')); ok('A5 Karten geben wenig Punkte', 3 <= p1 - p0 <= 15, p1 - p0)
         await pg.click('button:has-text("Zur Übersicht")'); await pg.wait_for_timeout(300)
         t = await pg.inner_text('#today')
         ok('A6 danach: alles wiederholt, keine weiteren neuen Wörter heute', 'alles wiederholt' in t and await pg.locator('#todaybtn').count() == 0, t.replace('\n', ' | '))
-        ok('A7 Tagesziel zählt 5', 'Heute geübt: 5 Wörter' in t)
+        ok('A7 Tagesziel zählt 3', 'Heute geübt: 3 Wörter' in t)
         d = await data(pg)
         words = [i for c in d['books'][1]['chapters'] for i in c['items'] if i.get('hits')]
-        ok('A8 Fälligkeit morgen gesetzt (Stufe 1)', len(words) == 5 and all(w['level'] == 1 and w['due'] > w['day'] for w in words), [(w['term'], w['level'], w['due'], w['day']) for w in words][:2])
-        ok('A9 Datum nach Neuladen gespeichert', d.get('newDay', {}).get('n', {}).get('en') == 5, d.get('newDay'))
+        ok('A8 Fälligkeit morgen gesetzt (Stufe 1)', len(words) == 3 and all(w['level'] == 1 and w['due'] > w['day'] for w in words), [(w['term'], w['level'], w['due'], w['day']) for w in words][:2])
+        ok('A9 Datum nach Neuladen gespeichert', d.get('newDay', {}).get('n', {}).get('en') == 3, d.get('newDay'))
 
         # ---- B: next day: 5 due + 5 new
         await day(pg, 1)
         t = await pg.inner_text('#today')
-        ok('B1 am nächsten Tag: 5 zum Wiederholen und 5 neue', '5 Wörter zum Wiederholen und 5 neue' in t and 'Los – 10 Wörter' in t, t.replace('\n', ' | '))
+        ok('B1 am nächsten Tag: 3 zum Wiederholen und 3 neue (LRS)', '3 Wörter zum Wiederholen und 3 neue' in t and 'Los – 6 Wörter' in t, t.replace('\n', ' | '))
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
         n = await run_all(pg)
-        ok('B2 10 Fragen richtig beantwortet', n == 10, n)
+        ok('B2 6 Fragen richtig beantwortet', n == 6, n)
         d = await data(pg)
         its = [i for c in d['books'][1]['chapters'] for i in c['items'] if i.get('hits')]
         lv2 = [i for i in its if i['level'] == 2]
