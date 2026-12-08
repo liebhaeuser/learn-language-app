@@ -104,7 +104,7 @@ async def main():
         ok('A3 neue Wörter: Karte "Neues Wort", kein Selbsttest', await pg.locator('#q.intro').count() == 1 and await pg.locator('#q button:has-text("Umdrehen")').count() == 0)
         n = await run_all(pg)
         ok('A4 3 Fragen, dann Ergebnis "Heute dran – geschafft!"', n == 3 and 'Heute dran – geschafft!' in await pg.inner_text('h2'), n)
-        p1 = int(await pg.inner_text('#ptsN')); ok('A5 Karten geben wenig Punkte', 3 <= p1 - p0 <= 15, p1 - p0)
+        p1 = int(await pg.inner_text('#ptsN')); ok('A5 neue Wörter geben Punkte wie Fragen (3 Wörter, Tiles je 20, Obergrenzen greifen)', 3 <= p1 - p0 <= 60, p1 - p0)
         await pg.click('button:has-text("Zur Übersicht")'); await pg.wait_for_timeout(300)
         t = await pg.inner_text('#today')
         ok('A6 danach: alles wiederholt, keine weiteren neuen Wörter heute', 'alles wiederholt' in t and await pg.locator('#todaybtn').count() == 0, t.replace('\n', ' | '))
