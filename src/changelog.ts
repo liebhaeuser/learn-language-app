@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.23', date: '2026-12-08', title: 'Heute dran: Hören und zweite Chance', items: [
+    'Falsch beantwortete Wörter kommen in „Heute dran“ schon nach 3 bis 5 Fragen noch einmal, höchstens zweimal. Vorher mussten sie bis ganz zum Schluss warten.',
+    'Hörfragen kommen früher dran: ab Stufe 2, mit Lese-Rechtschreib-Hilfe schon ab Stufe 1. Zuerst hörst du das Wort, dann wählst du die Übersetzung.'
+  ] },
   { v: '0.3.22', date: '2026-12-08', title: 'Labyrinth ohne Zittern, auch ohne Kippen', items: [
     'Labyrinth: Die Kugel zittert nicht mehr, wenn die Hand wackelt, und rollt weicher an. Zweimal tippen richtet das Handy neu aus.',
     'Labyrinth: Wer nicht kippen kann oder mag, wählt „Ohne Kippen spielen“ und tippt direkt auf das Schild mit der richtigen Übersetzung.',

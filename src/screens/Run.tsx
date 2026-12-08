@@ -25,6 +25,8 @@ interface RunState {
   mixR?: MixRound;
   /** Heute dran: next question is the quick test ("Kannte ich schon") */
   quick?: boolean;
+  /** Heute dran: how often a missed word was put back into the queue */
+  again?: Record<string, number>;
 }
 interface ResultState { limit?: boolean; n: number; ok: number; pts: number; best: number; wrong: Item[]; full: boolean; review: boolean; done: boolean; lang: Lang; kind?: 'due' | 'spell' }
 
@@ -123,18 +125,19 @@ function pick(pool: Item[], avoid: Item | null): Item {
   return pool.find(i => i !== avoid) || pool[0];
 }
 
-/** "Heute dran": from level 3 on a word is asked in a way that can lead higher (typing; listening for variety).
-    Multiple choice stops at level 3, so asking it there would only push the next date away. Sentences use sentence building. */
+/** "Heute dran": multiple choice stops at level 3, so from level 2 on a word is asked in a way that can lead higher
+    (typing or letter tiles). Listening comes in for variety: from level 2, with reading/writing help (LRS) already from
+    level 1, because hearing the word helps there. Sentences use sentence building. */
 function dueMode(it: Item, mode: Mode): Mode {
-  const lv = it.level || 0;
+  const lv = it.level || 0, voice = !noVoice(R!.lang), r = Math.random();
   if (it.kind === 'sentence') return 'build';
-  if (store.get().settings.lrs.on) {   // reading/writing help: letter tiles instead of free typing, listening for variety
-    if (lv >= 3) return !noVoice(R!.lang) && Math.random() < 0.3 ? 'listen' : 'build';
-    if (lv === 2) return Math.random() < 0.5 ? 'build' : 'mc';
-    return 'mc';
+  if (store.get().settings.lrs.on) {
+    if (lv >= 3) return voice && r < 0.3 ? 'listen' : 'build';
+    if (lv === 2) return voice && r < 0.3 ? 'listen' : r < 0.65 ? 'build' : 'mc';
+    return lv === 1 && voice && r < 0.3 ? 'listen' : 'mc';
   }
-  if (lv >= 3) return !noVoice(R!.lang) && Math.random() < 0.3 ? 'listen' : 'type';
-  if (lv === 2) return Math.random() < 0.5 ? 'type' : 'mc';
+  if (lv >= 3) return voice && r < 0.3 ? 'listen' : 'type';
+  if (lv === 2) return voice && r < 0.3 ? 'listen' : r < 0.65 ? 'type' : 'mc';
   return mode === 'type' ? 'type' : 'mc';
 }
 /** Tiles for a sentence (words) or for a single word (letters, two extra letters from level 3 on). */
@@ -304,7 +307,13 @@ function answer(res: CheckResult) {
       if (!q.neu) it.miss = (it.miss || 0) + 1; it.due = addDays(t0, 1); it.up = t0;
     });
     if (!q.neu && !R.wrong.includes(it)) R.wrong.push(it);
-    if (R.review) { R.queue.push(it); R.qTotal++; }
+    if (R.review) {
+      if (R.kind === 'due') {
+        // Heute dran: a missed word comes back after 3-5 other questions (at most twice), not only at the very end
+        R.again = R.again || {}; const n = R.again[it.id] || 0;
+        if (n < 2) { R.again[it.id] = n + 1; R.queue.splice(Math.min(R.queue.length, 3 + Math.floor(Math.random() * 3)), 0, it); R.qTotal++; }
+      } else { R.queue.push(it); R.qTotal++; }
+    }
   }
   praiseTxt = praiseFor({ res, lrs: store.get().settings.lrs.on, streak: ok && res === 'ok' && q.mode !== 'flash' ? R.streak : 0, miss: it.miss || 0, level: levelBefore });
   saveRun(); bump();
