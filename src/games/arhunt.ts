@@ -188,7 +188,7 @@ export function runArHunt(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
 
   /* ---------- game state ---------- */
   let target: Item = words[0], found = 0, misses = 0, done = false, running = false, raf = 0, last = performance.now(), elp = 0, since = 0;
-  ctx.hud.innerHTML = '<div>Finde: <b class="gT"></b></div><div><span class="gS">0</span> gefunden' + (E.calm ? '' : ' · <span class="gM">0</span> Fehler') + (E.noTimer ? ' von ' + GOAL : ' · <span class="gTime">' + ROUND + '</span> s') + '</div>';
+  ctx.hud.innerHTML = '<div>Finde: <b class="gT"></b></div><div><span class="nw"><span class="gS">0</span> gefunden' + (E.noTimer ? ' von ' + GOAL : '') + '</span>' + (E.calm ? '' : ' · <span class="nw"><span class="gM">0</span> Fehler</span>') + (E.noTimer ? '' : ' · <span class="nw"><span class="gTime">' + ROUND + '</span> s</span>') + '</div>';
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
   const hint = document.createElement('div'); hint.className = 'arhint'; hint.textContent = '➜'; hint.hidden = true; el.appendChild(hint);
 

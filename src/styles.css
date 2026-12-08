@@ -207,7 +207,7 @@ body[data-view=run] .tabs,body[data-view=game] .tabs{display:none}
 .toast button{flex:0 0 auto;white-space:nowrap}
 
 /* Chapter (unit) management */
-.chhead{display:flex;align-items:center;justify-content:space-between;gap:8px}.chhead h3{margin:0;min-width:0;overflow-wrap:anywhere}
+.chhead{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}.chhead h3{margin:0;min-width:0;flex:1 1 200px;overflow-wrap:anywhere}.chhead .chtools{margin-left:auto}
 .chtools{display:flex;gap:2px;flex:0 0 auto}
 .chtools .ico:disabled{opacity:.3;cursor:default}
 .chedit{margin-bottom:8px}
@@ -310,3 +310,4 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .hud>div{min-width:0}
 .hud b{overflow-wrap:anywhere;hyphens:auto}
 .flt{max-width:80%;white-space:normal;text-align:center}
+.hud .nw{white-space:nowrap}.hud>div:last-child{text-align:right}

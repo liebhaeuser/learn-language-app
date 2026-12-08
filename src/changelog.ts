@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.17', date: '2026-12-08', title: 'Sauberere Abstände auf dem Handy', items: [
+    'Vokabeln: Bei langen Kapitelnamen rutschen die Knöpfe (nach oben, unten, umbenennen, löschen) in eine eigene Zeile, statt den Namen in eine schmale Spalte zu quetschen.',
+    'Spiele: Die Anzeige oben rechts bricht nicht mehr mitten in „0 Treffer · 0 Fehler“ um.'
+  ] },
   { v: '0.3.16', date: '2026-12-05', title: 'Import meldet vorhandene Wörter', items: [
     'Beim Scannen und beim Datei-Import steht in der Meldung wieder, wie viele Wörter schon im Buch waren, z. B. „2 Vokabeln übernommen · 1 schon vorhanden“.'
   ] },

@@ -22,7 +22,7 @@ export function runMemory(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const backMat = new T.MeshBasicMaterial({ map: back });
   let open: C[] = [], moves = 0, mistakes = 0, found = 0, busy = false, done = false, raf = 0, last = performance.now();
   const t0 = performance.now();
-  ctx.hud.innerHTML = '<div>Paare: <b class="mP">0</b> / ' + pairs + '</div><div>Züge: <span class="mZ">0</span>' + (ctx.ease.calm ? '' : ' · Fehlversuche: <span class="mF">0</span>') + '</div>';
+  ctx.hud.innerHTML = '<div>Paare: <b class="mP">0</b> / ' + pairs + '</div><div><span class="nw">Züge: <span class="mZ">0</span></span>' + (ctx.ease.calm ? '' : ' · <span class="nw">Fehlversuche: <span class="mF">0</span></span>') + '</div>';
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
 
   const list = shuffle(chosen.flatMap(it => [{ it, side: 'term' as const }, { it, side: 'tr' as const }]));
@@ -65,7 +65,7 @@ export function runMemory(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
       } else {
         // only a real memory slip counts: the partner of the first card had been seen before,
         // so the right second card was known. Turning up unknown cards is luck, not a mistake.
-        if (cards.some(y => y !== a && y.it === a.it && y.seen)) { mistakes++; if (!ctx.ease.calm) $('.mF').textContent = String(mistakes); hudMiss($('.mZ').parentElement!); }
+        if (cards.some(y => y !== a && y.it === a.it && y.seen)) { mistakes++; if (!ctx.ease.calm) $('.mF').textContent = String(mistakes); hudMiss($('.mZ').closest('div')!); }
         busy = true; vibrate([60, 40, 60]);
         setTimeout(() => { [a, b].forEach(x => { x.open = false; x.target = 0; }); open = []; busy = false; }, 1000);
       }

@@ -15,7 +15,7 @@ export function runBalloons(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   let target: Item = words[0], score = 0, misses = 0, since = 2, spawnAt = 0, done = false, raf = 0;
   // game time adds up frame by frame, so it pauses while the app is in the background
   let elp = 0, last = performance.now();
-  ctx.hud.innerHTML = '<div>Tippe auf: <b class="gT"></b></div><div><span class="gS">0</span> Treffer' + (E.calm ? '' : ' · <span class="gM">0</span> Fehler') + (E.noTimer ? '' : ' · <span class="gTime">60</span> s') + '</div>';
+  ctx.hud.innerHTML = '<div>Tippe auf: <b class="gT"></b></div><div><span class="nw"><span class="gS">0</span> Treffer</span>' + (E.calm ? '' : ' · <span class="nw"><span class="gM">0</span> Fehler</span>') + (E.noTimer ? '' : ' · <span class="nw"><span class="gTime">60</span> s</span>') + '</div>';
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
 
   function newTarget() { let n: Item; do { n = words[rnd(words.length)]; } while (n === target && words.length > 1); target = n; since = 2; $('.gT').textContent = target.tr; ctx.sayDe(target.tr); }

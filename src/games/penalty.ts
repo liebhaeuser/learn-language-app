@@ -160,7 +160,7 @@ export function runPenalty(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const errs: { tap: Item; want: Item }[] = [], pulse = boards.map(() => 0);
   let queue: Item[] = [];
 
-  ctx.hud.innerHTML = '<div>Schieß auf: <b class="gT"></b></div><div>Tore <span class="gS">0</span> · Schuss <span class="gN">1</span>/' + SHOTS + (E.noTimer ? '' : ' · <span class="gTime">' + SHOT_TIME + '</span> s') + '</div>';
+  ctx.hud.innerHTML = '<div>Schieß auf: <b class="gT"></b></div><div><span class="nw">Tore <span class="gS">0</span></span> · <span class="nw">Schuss <span class="gN">1</span>/' + SHOTS + '</span>' + (E.noTimer ? '' : ' · <span class="nw"><span class="gTime">' + SHOT_TIME + '</span> s</span>') + '</div>';
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
 
   function resetBall() {
