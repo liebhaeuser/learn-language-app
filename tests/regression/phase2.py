@@ -58,6 +58,10 @@ async def solve(pg, correct=True):
         await q.get_by_role('button', name=names[0] if correct else names[1], exact=True).click(); return 'flash'
     ask = (await pg.inner_text('.ask')).strip().split('\n')[0].strip()
     ans = DIC.get(ask)
+    if ask == 'Nochmal anhören':   # listening question: show the word first (no sound in the test)
+        if await pg.locator('.noaudio').count(): await pg.locator('.noaudio').click()
+        await pg.wait_for_timeout(80)
+        ask = (await pg.locator('.ask.small').inner_text()).strip(); ans = DIC.get(ask)
     if await pg.locator('.opt').count():
         opts = await pg.locator('.opt').all_inner_texts()
         cand = [o for o in opts if (o == ans) == correct]
