@@ -309,3 +309,6 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .hud b{overflow-wrap:anywhere;hyphens:auto}
 .flt{max-width:80%;white-space:normal;text-align:center}
 .hud .nw{white-space:nowrap}.hud>div:last-child{text-align:right}
+.wl+.more{width:100%;margin-top:10px}
+.stats b{white-space:nowrap}
+.chh b{min-width:0;overflow-wrap:anywhere}.chh span{flex:none}

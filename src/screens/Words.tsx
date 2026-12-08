@@ -10,12 +10,15 @@ import * as I from '../icons';
 /** Tooltip for the level dots: how sure the word is today, and that it needs a refresh when overdue. */
 const sureTitle = (i: Item) => { const l = i.level || 0, sv = sureLevel(i); return 'Sicher: ' + sv + ' von 5' + (sv < l ? ' (zuletzt ' + l + ') – bald wieder üben' : ''); };
 
+const PAGE = 30;
 export function Words() {
   useData();
   const b = book();
   const [target, setTarget] = useState(b.chapters[0]?.id || '');
   const [paste, setPaste] = useState(takeOpenPaste);
   const [pasteText, setPasteText] = useState('');
+  // long chapters (100+ entries) show only the first PAGE entries, so the list stays fast and short; more on demand
+  const [shown, setShown] = useState<Record<string, number>>({});
   const chap = b.chapters.find(c => c.id === target) ? target : b.chapters[0]?.id;
   const pasteRef = useRef<HTMLTextAreaElement>(null);
 
@@ -41,6 +44,7 @@ export function Words() {
     const c = b.chapters.find(x => x.id === cid); if (!c) return false;
     if (b.chapters.some(x => x.items.some(i => norm(i.term) === norm(term)))) { toast('„' + term + '“ ist schon im Buch.'); return false; }
     store.update(() => { c.items.push({ id: uid(), kind: isSent(term) ? 'sentence' : 'word', term, tr, level: 0 }); });
+    setShown(s => ({ ...s, [cid]: Infinity }));   // show the new entry at the end of the list
     void warmAudio([term], b.lang);
     toast('Hinzugefügt: ' + term);
     return true;
@@ -76,13 +80,14 @@ export function Words() {
     </section>
 
     {b.chapters.map((c, ci) => <section key={c.id} id={'ch-' + c.id} className="card"><ChapterHead b={b} c={c} i={ci} />
-      <ul className="wl">{c.items.map(i => <li key={i.id}>
+      <ul className="wl">{c.items.slice(0, shown[c.id] ?? PAGE).map(i => <li key={i.id}>
         <span className={'k ' + i.kind}>{i.kind === 'sentence' ? 'Satz' : 'Wort'}</span>
         <span className="t" lang={b.lang}>{i.term}</span>
         <span className="tr">{i.tr}{i.ex && <small className="ex" lang={b.lang}>{i.ex}</small>}<span className="lv" title={sureTitle(i)} aria-label={sureTitle(i)}>{[1, 2, 3, 4, 5].map(k => <i key={k} className={sureLevel(i) >= k ? 'on' : (i.level || 0) >= k ? 'fade' : ''} />)}</span>{(i.miss || 0) > 0 && (i.level || 0) <= 2 && <small className="miss">schwierig · {i.miss}× falsch</small>}</span>
         <SpeakBtn t={i.term} l={b.lang} />
         <button className="ico del" aria-label={i.term + ' löschen'} onClick={() => del(c.id, i.id)}><I.X /></button>
       </li>)}</ul>
+      {c.items.length > (shown[c.id] ?? PAGE) && <button className="btn ghost more" onClick={() => setShown(s => ({ ...s, [c.id]: (s[c.id] ?? PAGE) + PAGE }))}>Weitere anzeigen (noch {c.items.length - (shown[c.id] ?? PAGE)})</button>}
       <AddForm lang={b.lang} onAdd={(t, tr) => add(c.id, t, tr)} />
     </section>)}
 

@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.20', date: '2026-12-08', title: 'Große Bücher bleiben flott', items: [
+    'Vokabeln: Lange Kapitel zeigen zuerst 30 Einträge, mit „Weitere anzeigen“ kommen jeweils 30 dazu. Bei Büchern mit vielen Units und hunderten Wörtern lädt die Seite dadurch viel schneller.',
+    'Start: Bei langen Kapitelnamen rutscht die Wortanzahl nicht mehr an den Rand. In der Spielauswertung bricht „0 / 0“ nicht mehr um.'
+  ] },
   { v: '0.3.19', date: '2026-12-08', title: 'Einstellungen während des Lernens', items: [
     'Tippst du beim Lernen oder in einem Spiel auf „Einstellungen“ (oder Start, Spiele, Vokabeln), wird die Einheit nach der Rückfrage beendet und das gewählte Fenster geöffnet. Vorher landetest du auf der Zusammenfassung. Deine Punkte bleiben erhalten.'
   ] },
