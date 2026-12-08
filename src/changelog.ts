@@ -3,6 +3,12 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.24', date: '2026-12-08', title: 'Wochenziel, Vorschau und Stempel', items: [
+    'Start: Unter „Heute dran“ steht, an wie vielen Tagen du diese Woche geübt hast (Ziel: 4 von 7 Tagen). Mit Lese-Rechtschreib-Hilfe steht dort nur, wie viele Tage du geübt hast.',
+    'Nach „Heute dran“ siehst du, wie viele Wörter morgen auf dich warten und wie lange das ungefähr dauert.',
+    'Vokabeln: Kapitel, in denen du mindestens 80 % sicher kannst, bekommen den Stempel „Gemeistert“.',
+    'Wird ein neues Spiel freigeschaltet, kommst du mit „Ansehen“ direkt zu den Spielen.'
+  ] },
   { v: '0.3.23', date: '2026-12-08', title: 'Heute dran: Hören und zweite Chance', items: [
     'Falsch beantwortete Wörter kommen in „Heute dran“ schon nach 3 bis 5 Fragen noch einmal, höchstens zweimal. Vorher mussten sie bis ganz zum Schluss warten.',
     'Hörfragen kommen früher dran: ab Stufe 2, mit Lese-Rechtschreib-Hilfe schon ab Stufe 1. Zuerst hörst du das Wort, dann wählst du die Übersetzung.'

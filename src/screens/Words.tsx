@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { book, LANGN, store, sureLevel, useData, type Book, type Chapter, type Item } from '../state';
+import { book, LANGN, prog, store, sureLevel, useData, type Book, type Chapter, type Item } from '../state';
 import { ask, nav, toast } from '../ui';
 import { isSent, norm, uid } from '../lib/text';
 import { warmAudio } from '../lib/speech';
@@ -147,7 +147,7 @@ function ChapterHead({ b, c, i }: { b: Book; c: Chapter; i: number }) {
     <button type="button" className="btn ghost" onClick={() => { setName(c.title); setEdit(false); }}>Abbrechen</button>
   </form>;
   return <div className="chhead">
-    <h3>{c.title}</h3>
+    <h3>{c.title}{c.items.filter(x => !x.optional).length >= 5 && prog(c.items) >= 80 && <span className="badge calm stamp"> Gemeistert</span>}</h3>
     <div className="chtools">
       <button className="ico" aria-label={c.title + ' nach oben'} disabled={i === 0} onClick={() => move(-1)}><I.Up /></button>
       <button className="ico" aria-label={c.title + ' nach unten'} disabled={i === n - 1} onClick={() => move(1)}><I.Down /></button>

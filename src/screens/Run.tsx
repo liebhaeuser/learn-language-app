@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { addDays, BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
+import { addDays, BONUS_PER_DAY, book, dueTomorrow, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteDay, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
 import { addPoints, ask, nav, setGuard, toast, type View } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
 import { check, checkLenient, deacc, markDiff, norm, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
@@ -259,6 +259,7 @@ function answer(res: CheckResult) {
     return;
   }
   if (ok) {
+    noteDay();
     R.ok++;
     // Self-rated cards and "almost" answers don't build the streak; "almost" gives half the points.
     const counts = res === 'ok' && q.mode !== 'flash';
@@ -558,7 +559,7 @@ export function Result() {
   useRun();
   useEffect(() => { if (!RES) nav('home', false); }, []);
   if (!RES) return null;
-  const r = RES, pct = r.n ? Math.round(r.ok / r.n * 100) : 0;
+  const r = RES, pct = r.n ? Math.round(r.ok / r.n * 100) : 0, tmr = dueTomorrow(book());
   return <section className="card">
     <h2>{r.kind === 'spell' ? 'Schreibweise geübt!' : r.kind === 'due' ? (r.done ? 'Heute dran – geschafft!' : 'Heute dran – beendet') : r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.done ? (r.limit ? 'Geschafft – gut gemacht!' : pct >= 60 ? 'Zeit um – gut gemacht!' : 'Zeit um!') : 'Einheit beendet'}</h2>
     {r.kind === 'spell' ? <div className="stats"><div><b>{Math.max(0, r.n - r.wrong.length)}</b><span>richtig geschrieben</span></div><div><b>{r.wrong.length}</b><span>üben wir nochmal</span></div></div>
@@ -566,6 +567,7 @@ export function Result() {
       ? <div className="stats"><div><b>{Math.max(0, r.n - r.wrong.length)}</b><span>gewusst</span></div><div><b>{r.wrong.length}</b><span>üben wir noch</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
       : <div className="stats"><div><b>{r.n}</b><span>Fragen</span></div><div><b>{pct}%</b><span>richtig</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>}
     {r.full && <p className="bonus">inklusive 20 Bonuspunkte {lrsOn('hideTimer') ? 'fürs Dranbleiben' : 'für die ganze Timebox'}</p>}
+    {r.kind === 'due' && r.done && tmr > 0 && <p className="note">Morgen warten ca. {tmr} {tmr === 1 ? 'Wort' : 'Wörter'} auf dich, das dauert etwa {Math.max(2, Math.ceil(tmr * 0.4))} Min.</p>}
     {r.best >= 5 && !lrsOn('noPercent') && <p>Beste Serie: {r.best} richtig hintereinander</p>}
     {r.n > 0 && r.kind !== 'spell' && <p className="verdict">{verdict(pct, r.wrong.length, lrsOn('noPercent'))}</p>}
     {r.wrong.length ? <>

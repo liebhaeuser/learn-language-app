@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addDays, book, doneToday, SHOWN_GAMES, goalMet, goalOf, hardItems, items, suggestChapter, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
+import { addDays, book, doneToday, SHOWN_GAMES, goalMet, goalOf, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav } from '../ui';
 import { CHANGELOG, VERSION } from '../changelog';
 import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
@@ -39,6 +39,7 @@ export function Home() {
       <div className="goal" role="img" aria-label={lrs ? 'Heute geübt: ' + gd + ' Wörter' : 'Tagesziel: ' + Math.min(gd, goal) + ' von ' + goal + ' Wörtern'}>
         {!lrs && <div className="bar"><i style={{ width: (met ? 100 : Math.min(100, gd / goal * 100)) + '%' }} /></div>}
         <small>{lrs ? 'Heute geübt: ' + gd + (gd === 1 ? ' Wort' : ' Wörter') : met ? 'Tagesziel geschafft!' : 'Tagesziel: ' + gd + ' von ' + goal + ' Wörtern'}</small>
+        <small style={{ display: 'block', marginTop: 4 }}>{lrs ? 'Diese Woche: ' + weekDays() + (weekDays() === 1 ? ' Tag' : ' Tage') + ' geübt' : 'Diese Woche: ' + Math.min(weekDays(), WEEK_GOAL) + ' von ' + WEEK_GOAL + ' Tagen' + (weekDays() >= WEEK_GOAL ? ' – geschafft!' : '')}</small>
       </div>
     </section>}
     <section className="hero">

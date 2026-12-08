@@ -35,6 +35,8 @@ export interface Data {
   onboarded?: boolean;
   /** days in a row with the daily goal reached (last = most recent such day); no points, no penalty */
   streak?: { last: string; n: number };
+  /** days on which something was answered correctly (last 60), for the weekly goal */
+  days?: string[];
   /** how many new words were started today (limits the new words offered by "Heute dran") */
   newDay?: { d: string; n: Record<string, number> };
   /** version whose "Was ist neu?" page was last opened (new installs start at the current version) */
@@ -223,6 +225,20 @@ export const doneToday = () => { const t = today(); return data.books.reduce((n,
 /** Days in a row with the goal reached, for display (0 when the chain is broken; nothing is shown then). */
 export const streakDays = () => { const s = data.streak, t = today(); return s && (s.last === t || s.last === addDays(t, -1)) ? s.n : 0; };
 /** Call after a correct answer; returns true the moment today's goal is reached for the first time. */
+/** Remember that the learner practised today. */
+export function noteDay() {
+  const t = today(), d0 = data.days || [];
+  if (d0.includes(t)) return;
+  store.update(d => { d.days = [...(d.days || []).filter(x => x < t).slice(-59), t]; });
+}
+/** Days practised in the current week (Monday to today). */
+export function weekDays(): number {
+  const t = today(), dow = (new Date(t + 'T12:00:00').getDay() + 6) % 7, start = addDays(t, -dow);
+  return (data.days || []).filter(x => x >= start && x <= t).length;
+}
+export const WEEK_GOAL = 4;
+/** Words that will be due tomorrow (or are still overdue): for the preview after "Heute dran". */
+export const dueTomorrow = (b: Book) => { const t = addDays(today(), 1); return practicable(b).filter(i => i.due && i.due <= t).length; };
 export function noteGoal(): boolean {
   const t = today();
   if (data.streak?.last === t || !goalMet()) return false;

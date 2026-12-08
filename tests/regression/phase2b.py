@@ -54,6 +54,7 @@ async def main():
         ok('D4 Hinweis "Tagesziel geschafft" gezeigt', seen_toast)
         await pg.goto(BASE + '#home'); await pg.wait_for_timeout(300)
         ok('D5 Home: Tagesziel geschafft, Serie 1 wird nicht angezeigt', 'Tagesziel geschafft!' in await pg.inner_text('#today') and await pg.locator('#today .badge').count() == 0)
+        ok('D5b Wochenziel: 1 von 4 Tagen', 'Diese Woche: 1 von 4 Tagen' in await pg.inner_text('#today'), (await pg.inner_text('#today')).replace('\n', ' | '))
         await day(pg, 1)
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
         for k in range(5): await solve(pg); await pg.wait_for_timeout(200); await pg.locator('#nx').click() if await pg.locator('#nx').count() else None; await pg.wait_for_timeout(150)

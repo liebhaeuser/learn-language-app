@@ -36,7 +36,7 @@ export function addPoints(n: number) {
   store.update(d => { d.points += n; });
   plusSig.set({ id: Date.now() + Math.random(), n });
   const g = SHOWN_GAMES.find(g => before < g.need && store.get().points >= g.need && !store.get().demo);
-  if (g) toast('Neues Spiel freigeschaltet: ' + g.n + '!', 3500);
+  if (g) toast('Neues Spiel freigeschaltet: ' + g.n + '!', 5000, { label: 'Ansehen', fn: () => nav('games') });
 }
 
 /** Game points already counted today. */
