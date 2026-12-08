@@ -56,8 +56,9 @@ export const NAV: View[] = ['home', 'setup', 'games', 'words', 'settings'];
 const RESTORE: View[] = [...NAV, 'books', 'news'];
 export const viewSig = signal<View>('home');
 /** Ein Bildschirm kann das Verlassen abfangen (z. B. laufende Lerneinheit). true = abgefangen. */
-let guard: (() => boolean) | null = null;
-export const setGuard = (g: (() => boolean) | null) => { guard = g; };
+/** `to` = the screen the child wanted to open (tab, logo, gear); missing for the back button. */
+let guard: ((to?: View) => boolean) | null = null;
+export const setGuard = (g: ((to?: View) => boolean) | null) => { guard = g; };
 
 export function nav(v: View, push = true) {
   viewSig.set(v);
@@ -66,7 +67,7 @@ export function nav(v: View, push = true) {
   window.scrollTo(0, 0);
 }
 /** Navigation über Logo/Tab: fragt vorher den Wächter. */
-export function go(v: View) { if (guard && guard()) return; nav(v); }
+export function go(v: View) { if (guard && guard(v)) return; nav(v); }
 
 export function initNav(defaultView: View, force = false) {
   window.addEventListener('popstate', () => {

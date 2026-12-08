@@ -76,6 +76,12 @@ async def m():
         await pg2.click('#introNext'); await pg2.wait_for_timeout(300)
         t2 = await pg2.inner_text('main')
         ok('M14 sanft beendet: Ergebnis ohne Frage', 'Zeit um' in t2 or 'Ergebnis' in t2 or 'Fragen' in t2, t2[:80].replace('\n', ' '))
+        # clicking "Einstellungen" during a run: confirm, then the settings open (not the result page)
+        await pg2.goto(BASE + '#setup'); await setup(pg2, mode='Mix', mins='5 Min.')
+        await pg2.click('.gear'); await pg2.wait_for_timeout(200)
+        ok('G1 Zahnrad im Lernen fragt nach', await pg2.locator('.modal').count() == 1)
+        await pg2.click('.modal button:has-text("Beenden")'); await pg2.wait_for_timeout(400)
+        ok('G2 danach Einstellungen', await pg2.evaluate("document.body.dataset.view") == 'settings', await pg2.evaluate("document.body.dataset.view"))
         ok('keine JS-Fehler', not errs and not errs2, (errs + errs2)[:3])
         await b.close()
 

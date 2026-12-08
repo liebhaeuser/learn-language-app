@@ -3,6 +3,9 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.19', date: '2026-12-08', title: 'Einstellungen während des Lernens', items: [
+    'Tippst du beim Lernen oder in einem Spiel auf „Einstellungen“ (oder Start, Spiele, Vokabeln), wird die Einheit nach der Rückfrage beendet und das gewählte Fenster geöffnet. Vorher landetest du auf der Zusammenfassung. Deine Punkte bleiben erhalten.'
+  ] },
   { v: '0.3.18', date: '2026-12-08', title: 'Aufgeräumter', items: [
     'Der blaue Kopfbereich auf dem Start hat keine Deko-Kreise mehr.',
     '„Was ist neu?“: Die Versionsnummer steht als Text beim Datum statt in einem Schildchen.',

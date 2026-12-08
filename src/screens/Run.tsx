@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { addDays, BONUS_PER_DAY, book, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
-import { addPoints, ask, nav, setGuard, toast } from '../ui';
+import { addPoints, ask, nav, setGuard, toast, type View } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
 import { check, checkLenient, deacc, markDiff, norm, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
 import { getLastSaid, noVoice, speak } from '../lib/speech';
@@ -346,7 +346,10 @@ function finish(full: boolean) {
 }
 function choose(i: number) { if (!R || !R.q || R.answered) return; R.chosen = i; answer(R.q.opts![i] === R.q.ans ? 'ok' : 'no'); }
 function flip() { if (!R || !R.q) return; R.flipped = true; bump(); if (store.get().settings.auto && R.q.ansL !== 'de') { void speak(R.q.ans, R.q.ansL); noteHeard(R.q.ans); } }
-const confirmQuit = () => ask('Lerneinheit beenden? Du siehst danach dein Ergebnis.', 'Beenden', () => finish(false), 'Weiterlernen');
+/** `to`: the screen the child clicked (e.g. settings). Then it is opened after ending (no result page in between). */
+const confirmQuit = (to?: View) => to
+  ? ask('Lerneinheit beenden? Deine Punkte bleiben erhalten.', 'Beenden', () => { finish(false); nav(to); }, 'Weiterlernen')
+  : ask('Lerneinheit beenden? Du siehst danach dein Ergebnis.', 'Beenden', () => finish(false), 'Weiterlernen');
 
 /* ---------- Bausteine ---------- */
 const hintOf = (q: Q, typed: string) => (typed.trim() ? markDiff(typed, q.ans)?.hint : undefined);
@@ -408,7 +411,7 @@ export function Run() {
   const nxRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { if (!R) nav('home', false); }, []);
-  useEffect(() => { setGuard(() => { if (R) { confirmQuit(); return true; } return false; }); return () => setGuard(null); }, []);
+  useEffect(() => { setGuard(to => { if (R) { confirmQuit(to); return true; } return false; }); return () => setGuard(null); }, []);
   useEffect(() => {
     const t = setInterval(() => {
       if (!R) return;

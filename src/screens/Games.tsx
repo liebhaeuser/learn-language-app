@@ -85,7 +85,7 @@ export function GameScreen() {
         }
       });
     })().catch(() => { if (alive) setErr(!document.createElement('canvas').getContext('webgl') ? 'Dieser Browser kann keine 3D-Grafik anzeigen.' : 'Das Spiel konnte nicht geladen werden. Beim ersten Mal braucht es Internet.'); });
-    setGuard(() => { if (api.current && !sumRef.current) { api.current.end(); return true; } return false; });
+    setGuard(to => { if (api.current && !sumRef.current) { api.current.end(); if (to) nav(to); return true; } return false; });
     return () => { alive = false; api.current?.dispose(); api.current = null; setGuard(null); };
   }, [run]);
 
