@@ -39,6 +39,8 @@ export function addPoints(n: number) {
   if (g) toast('Neues Spiel freigeschaltet: ' + g.n + '!', 3500);
 }
 
+/** Game points already counted today. */
+export const gamePtsToday = () => { const d0 = store.get(); return d0.gameDay?.d === today() ? d0.gameDay.n : 0; };
 /** Points from a mini game: at most GAME_PTS_PER_DAY per day count. Returns the points granted. */
 export function addGamePoints(n: number): number {
   const d0 = store.get(), t = today();

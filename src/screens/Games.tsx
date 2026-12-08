@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { book, GAME_PTS_PER_DAY, GAMES, SHOWN_GAMES, gameWords, lrsOn, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
-import { addGamePoints, isParent, nav, parentGate, setGuard, toast } from '../ui';
+import { addGamePoints, gamePtsToday, isParent, nav, parentGate, setGuard, toast } from '../ui';
 import { speak } from '../lib/speech';
 import { SpeakBtn } from './Run';
 import * as I from '../icons';
@@ -25,7 +25,7 @@ export function Games() {
   const d = useData();
   return <>
     <h2>Spiele</h2>
-    <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen. Aus Spielen zählen höchstens {GAME_PTS_PER_DAY} Punkte pro Tag.</p>
+    <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen. Aus Spielen zählen höchstens {GAME_PTS_PER_DAY} Punkte pro Tag{gamePtsToday() >= GAME_PTS_PER_DAY ? ' – heute ist das Limit erreicht, du kannst trotzdem spielen' : ''}.</p>
     <div className="games">{SHOWN_GAMES.map(g => {
       const u = unlocked(g);
       return <div key={g.id} className={'game' + (u ? '' : ' locked')} onClick={u ? undefined : () => toast('Noch ' + (g.need - d.points) + ' Punkte bis ' + g.n + ' – lern weiter!', 3000, { label: 'Lernen', fn: () => nav('setup') })}>
@@ -74,11 +74,11 @@ export function GameScreen() {
         ease: { calm: lrsOn('noPercent'), readAll: lrsOn('readAll'), noTimer: lrsOn('hideTimer'), easier: lrsOn('readable') },
         finish: s0 => {
           // game points count only up to a daily limit, so playing can't replace learning
-          const got = addGamePoints(s0.points);
-          const s: Summary = got === s0.points ? s0 : {
+          const before = gamePtsToday(), got = addGamePoints(s0.points);
+          const s: Summary = got === s0.points && before < GAME_PTS_PER_DAY ? s0 : {
             ...s0, points: got,
             stats: s0.stats.map(([l, v]) => (l === 'Punkte' ? [l, '+' + got] : [l, v]) as [string, string | number]),
-            text: (s0.text ? s0.text + ' ' : '') + 'Aus Spielen zählen höchstens ' + GAME_PTS_PER_DAY + ' Punkte pro Tag – für heute ist das Limit erreicht. Punkte gibt es weiter beim Lernen.'
+            text: (s0.text ? s0.text + ' ' : '') + 'Aus Spielen zählen höchstens ' + GAME_PTS_PER_DAY + ' Punkte pro Tag – für heute ist das Limit erreicht. Spielen darfst du trotzdem weiter, Punkte gibt es wieder morgen und beim Lernen.'
           };
           sumRef.current = s; setSum(s);
           store.update(dd => { const g = dd.games[current] || { best: 0, plays: 0 }; g.plays++; g.best = Math.max(g.best, s0.points); dd.games[current] = g; });
@@ -111,7 +111,7 @@ export function GameScreen() {
       scramble: 'Tippe die Buchstabenwürfel in der richtigen Reihenfolge an. Ein Tipp auf einen gesetzten Würfel legt ihn zurück. Mit „Anhören“ hörst du das Wort.',
       penalty: 'Oben steht ein deutsches Wort. Wisch den Ball nach oben ins Eck mit der passenden Vokabel oder tippe das Schild an. Pro Tor gibt es Punkte, ab 8 von 10 Toren einen Bonus.',
       arhunt: 'Dreh dich mit dem Handy im Kreis: Vor und hinter dir schweben Ballons und Sterne, am Boden liegen Geschenke, Kisten und Pilze. Tippe das Ding mit der passenden Vokabel. Findest du sie nicht, zeigt ein Pfeil die Richtung. Ohne Bewegungssensor: auf dem Bild ziehen.',
-      maze: 'Kippe das Handy, um die Kugel zum Feld mit der richtigen Übersetzung zu rollen. Am Computer: Pfeiltasten oder ziehen.'
+      maze: 'Kippe das Handy, um die Kugel zum Feld mit der richtigen Übersetzung zu rollen. Am Computer: Pfeiltasten oder ziehen. Zweimal tippen richtet neu aus; ohne Kippen kannst du auch das Schild antippen. Es gibt 5 Level.'
     } as Record<GameId, string>)[current]}</p>
   </>;
 }

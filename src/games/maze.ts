@@ -2,9 +2,9 @@
    Ohne Sensor: Pfeiltasten oder mit dem Finger ziehen. */
 import type { Item } from '../state';
 import { rnd, shuffle } from '../lib/text';
-import { hudMiss, keepAwake, makeStage, reducedMotion, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
+import { hudMiss, keepAwake, makeStage, pick, reducedMotion, textTexture, vibrate, type GameApi, type GameCtx, type T3 } from './kit';
 
-const LEVELS = 3;
+const LEVELS = 5;
 type Cell = { n: boolean; e: boolean; s: boolean; w: boolean; seen?: boolean };
 
 function makeMaze(cols: number, rows: number): Cell[][] {
@@ -67,9 +67,9 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   const wallMat = new T.MeshStandardMaterial({ color: 0x4353ff, roughness: 0.6 }), floorMat = new T.MeshStandardMaterial({ color: 0xf4f5ff, roughness: 0.9 });
   const ballMat = new T.MeshStandardMaterial({ color: 0xff5a4e, roughness: 0.25, metalness: 0.2 });
   let walls: { x0: number; y0: number; x1: number; y1: number }[] = [];
-  let goals: { x: number; y: number; it: Item; ok: boolean; ring: import('three').Mesh; back: { x: number; y: number }; off?: boolean }[] = [];
+  let goals: { x: number; y: number; it: Item; ok: boolean; ring: import('three').Mesh; lb: import('three').Mesh; back: { x: number; y: number }; off?: boolean }[] = [];
   let ball: import('three').Mesh | null = null, cs = 1, br = 0.2, startPos = { x: 0, y: 0 };
-  const pos = { x: 0, y: 0 }, vel = { x: 0, y: 0 }, tilt = { x: 0, y: 0 }, keys = { x: 0, y: 0 };
+  const pos = { x: 0, y: 0 }, vel = { x: 0, y: 0 }, tilt = { x: 0, y: 0 }, sm = { x: 0, y: 0 }, keys = { x: 0, y: 0 };
   let level = -1, mistakes = 0, levelMist = 0, pts = 0, done = false, running = false, raf = 0, last = performance.now(), cooldown = 0;
   const log: { a: string; b: string; say: string }[] = [];
   const still = reducedMotion();
@@ -108,7 +108,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
       lb.position.set(cx(c), cy(r) + cs * 0.5, cs * 0.55); board.add(lb);
       // the one open neighbour of the dead end: after a wrong answer the ball goes back there, not to the start
       const cell = g[r][c], [bc, br2] = !cell.n ? [c, r - 1] : !cell.e ? [c + 1, r] : !cell.s ? [c, r + 1] : [c - 1, r];
-      goals.push({ x: cx(c), y: cy(r), it: o, ok: o === it, ring, back: { x: cx(bc), y: cy(br2) } });
+      goals.push({ x: cx(c), y: cy(r), it: o, ok: o === it, ring, lb, back: { x: cx(bc), y: cy(br2) } });
     });
     ball = new T.Mesh(new T.SphereGeometry(br, 24, 16), ballMat);
     startPos = { x: cx(0), y: cy(rows - 1) }; resetBall(); board.add(ball);
@@ -133,13 +133,15 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   let base: { b: number; g: number } | null = null, mBase: { x: number; y: number } | null = null;
   let gotOrient = false, gotMotion = false, sawSignal = false;
   const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+  /** dead zone: small hand tremor does nothing, the rest is rescaled to 0..1 */
+  const dead = (v: number) => (Math.abs(v) < 0.1 ? 0 : Math.sign(v) * (Math.abs(v) - 0.1) / 0.9);
   const onOrient = (e: DeviceOrientationEvent) => {
     if (e.beta == null || e.gamma == null) return;
     if (e.beta !== 0 || e.gamma !== 0) sawSignal = true;
     gotOrient = true;
     if (!base) base = { b: e.beta, g: e.gamma };
-    tilt.x = clamp((e.gamma - base.g) / 25);
-    tilt.y = clamp(-(e.beta - base.b) / 25);
+    tilt.x = dead(clamp((e.gamma - base.g) / 25));
+    tilt.y = dead(clamp(-(e.beta - base.b) / 25));
   };
   const onMotion = (e: DeviceMotionEvent) => {
     const a = e.accelerationIncludingGravity;
@@ -147,8 +149,8 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     if (a.x !== 0 || a.y !== 0 || (a.z ?? 0) !== 0) sawSignal = true;
     gotMotion = true;
     if (!mBase) mBase = { x: a.x, y: a.y };
-    tilt.x = clamp(-(a.x - mBase.x) / 4);
-    tilt.y = clamp(-(a.y - mBase.y) / 4);
+    tilt.x = dead(clamp(-(a.x - mBase.x) / 4));
+    tilt.y = dead(clamp(-(a.y - mBase.y) / 4));
   };
   const onKey = (e: KeyboardEvent) => {
     const v = e.type === 'keydown' ? 1 : 0;
@@ -156,8 +158,21 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     else if (e.key === 'ArrowUp') keys.y = v; else if (e.key === 'ArrowDown') keys.y = -v; else return;
     e.preventDefault();
   };
-  let drag: { x: number; y: number } | null = null;
-  const onPD = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY }; };
+  let drag: { x: number; y: number } | null = null, tapMode = false, lastTap = 0;
+  const onPD = (e: PointerEvent) => {
+    if (tapMode) {
+      // no tilting: tapping a sign sends the ball straight to that field (the usual right/wrong check follows)
+      if (!running || done) return;
+      const hit = pick(T, st, e, goals.flatMap(g => [g.lb, g.ring])), g = hit && goals.find(x => x.lb === hit.object || x.ring === hit.object);
+      if (g && !g.off) { pos.x = g.x; pos.y = g.y; vel.x = vel.y = 0; }
+      return;
+    }
+    // double tap: new zero position for the tilt (hold the phone the way you like, then tap twice)
+    const now = performance.now();
+    if (now - lastTap < 350) { base = null; mBase = null; tilt.x = tilt.y = 0; const n = document.createElement('div'); n.className = 'flt'; n.textContent = 'Neu ausgerichtet'; n.style.left = '50%'; n.style.top = '30%'; el.appendChild(n); setTimeout(() => n.remove(), 1200); }
+    lastTap = now;
+    drag = { x: e.clientX, y: e.clientY };
+  };
   const onPM = (e: PointerEvent) => { if (!drag) return; keys.x = Math.max(-1, Math.min(1, (e.clientX - drag.x) / 70)); keys.y = Math.max(-1, Math.min(1, -(e.clientY - drag.y) / 70)); };
   const onPU = () => { drag = null; keys.x = keys.y = 0; };
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
@@ -165,9 +180,14 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
 
   // Startfenster (nötig für die Sensor-Freigabe auf dem iPhone und zum Kalibrieren)
   const sb = document.createElement('div'); sb.className = 'startbox';
-  sb.innerHTML = '<div class="card"><h3>Kugel-Labyrinth</h3><p>Halte das Handy so, wie du spielen willst, und tippe auf Start. Dann kippen, damit die Kugel zur richtigen Übersetzung rollt.</p><p class="note">Am Computer: Pfeiltasten oder mit der Maus ziehen.</p><button class="btn big">Start</button></div>';
+  sb.innerHTML = '<div class="card"><h3>Kugel-Labyrinth</h3><p>Halte das Handy so, wie du spielen willst, und tippe auf Start. Dann kippen, damit die Kugel zur richtigen Übersetzung rollt.</p><p class="note">Am Computer: Pfeiltasten oder mit der Maus ziehen. Zweimal tippen richtet das Handy neu aus.</p><button class="btn big">Start</button><button class="btn ghost" id="mzTap">Ohne Kippen spielen (Antippen)</button></div>';
   el.appendChild(sb);
-  (sb.querySelector('button') as HTMLButtonElement).onclick = async () => {
+  (sb.querySelector('#mzTap') as HTMLButtonElement).onclick = () => {
+    tapMode = true; if (!done) { wake(); wake = keepAwake(); }
+    sb.remove(); running = true; last = performance.now();
+    const n = document.createElement('div'); n.className = 'sensorhint'; n.innerHTML = 'Tippe auf das Schild mit der richtigen Übersetzung.'; el.appendChild(n); setTimeout(() => n.remove(), 4000);
+  };
+  (sb.querySelector('.btn.big') as HTMLButtonElement).onclick = async () => {
     try {
       const DOE = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
       if (DOE && typeof DOE.requestPermission === 'function') await DOE.requestPermission();
@@ -204,7 +224,8 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.033, (now - last) / 1000); last = now;
     if (running && !done && ball) {
-      const ax = keys.x || tilt.x, ay = keys.y || tilt.y, acc = 9 * cs;
+      const k = Math.min(1, dt * 10); sm.x += (tilt.x - sm.x) * k; sm.y += (tilt.y - sm.y) * k;
+      const ax = keys.x || sm.x, ay = keys.y || sm.y, acc = 9 * cs;
       vel.x += ax * acc * dt; vel.y += ay * acc * dt;
       const f = Math.max(0, 1 - 1.6 * dt); vel.x *= f; vel.y *= f;
       const sp = Math.hypot(vel.x, vel.y), max = 6 * cs; if (sp > max) { vel.x *= max / sp; vel.y *= max / sp; }
@@ -217,7 +238,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
         if (g.off || cooldown > 0 || Math.hypot(pos.x - g.x, pos.y - g.y) > cs * 0.3) continue;
         const it = levels[level];
         if (g.ok) {
-          const p = levelMist ? 2 : 5; pts += p; vibrate(40); ctx.say(it.term);
+          const p = levelMist > 1 ? 1 : levelMist ? 2 : 5; pts += p; vibrate(40); ctx.say(it.term);
           log.push({ a: it.term, b: it.tr + (levelMist ? ' – mit ' + levelMist + ' Fehlversuch' + (levelMist > 1 ? 'en' : '') : ''), say: it.term });
           (g.ring.material as import('three').MeshBasicMaterial).color.set(0x3ddc97);
           running = false; setTimeout(() => { if (done) return; running = true; nextLevel(); }, 900);
@@ -241,7 +262,7 @@ export function runMaze(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     ctx.finish({
       title: level >= levels.length ? 'Alle Level geschafft!' : 'Spiel beendet', points: pts,
       stats: [['Level', solved + ' / ' + levels.length], ['Fehlversuche', mistakes], ['Punkte', '+' + pts]],
-      text: '5 Punkte pro Level ohne Fehlversuch, 2 Punkte mit Fehlversuchen.',
+      text: '5 Punkte pro Level ohne Fehlversuch, 2 Punkte mit einem, 1 Punkt mit mehreren Fehlversuchen.',
       list: log
     });
   }

@@ -3,6 +3,13 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.22', date: '2026-12-08', title: 'Labyrinth ohne Zittern, auch ohne Kippen', items: [
+    'Labyrinth: Die Kugel zittert nicht mehr, wenn die Hand wackelt, und rollt weicher an. Zweimal tippen richtet das Handy neu aus.',
+    'Labyrinth: Wer nicht kippen kann oder mag, wählt „Ohne Kippen spielen“ und tippt direkt auf das Schild mit der richtigen Übersetzung.',
+    'Labyrinth: Es gibt jetzt 5 Level statt 3. Mehrere Fehlversuche in einem Level bringen nur noch 1 Punkt.',
+    'Buchstabensalat: Gibt es im Buch keine passenden Wörter, erklärt das Spiel warum.',
+    'Spiele: Ist das Tageslimit von 30 Spielpunkten erreicht, steht das schon auf der Spieleseite und am Ende jedes Spiels. Spielen darfst du trotzdem.'
+  ] },
   { v: '0.3.21', date: '2026-12-08', title: 'Heute dran: neue Wörter ohne Selbsttest', items: [
     'Neue Wörter zeigt „Heute dran“ jetzt erst als Karte „Neues Wort“ und fragt sie dann direkt ab (Auswahl oder Buchstaben). Du musst dich nicht mehr selbst bewerten.',
     'Wer ein neues Wort schon kennt, tippt „Kannte ich schon“ und schreibt es kurz. Stimmt es, springt das Wort gleich weiter nach oben.',

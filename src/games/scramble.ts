@@ -129,7 +129,7 @@ export function runScramble(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     ctx.finish({
       title: !rounds.length ? 'Keine passenden Wörter' : round >= rounds.length ? 'Alle Wörter geschafft!' : 'Spiel beendet', points: pts,
       stats: [['Gelöst', solved + ' / ' + rounds.length], ['Punkte', '+' + pts]],
-      text: '5 Punkte für jedes Wort ohne Fehlversuch, 2 Punkte mit Fehlversuchen, keine Punkte bei angezeigter Lösung.',
+      text: !rounds.length ? 'Dieses Spiel braucht einzelne Wörter (3 bis 10 Buchstaben, ohne Leerzeichen). In diesem Buch gibt es fast nur Wendungen und Sätze. Probier ein anderes Spiel.' : '5 Punkte für jedes Wort ohne Fehlversuch, 2 Punkte mit Fehlversuchen, keine Punkte bei angezeigter Lösung.',
       list: log
     });
   }

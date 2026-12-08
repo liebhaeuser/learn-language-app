@@ -49,10 +49,10 @@ the expert review in the project docs.
 Several Claude sessions change this repo at the same time (a claude.ai web session in a cloud
 container that delivers `git format-patch` files, plus Claude Code sessions here). They cannot
 message each other; this section is the shared channel. Read it before you commit.
-- Current HEAD: 0.3.21 ("Heute dran": `Run.tsx` next() shows the intro card + MC/tiles for new words, `quick` test via "Kannte ich schon";
+- Current HEAD: 0.3.22 (maze.ts: dead zone, smoothing, double-tap recalibrate, tap mode, 5 levels; scramble empty-state text; `gamePtsToday` in ui.ts). 0.3.21 ("Heute dran": `Run.tsx` next() shows the intro card + MC/tiles for new words, `quick` test via "Kannte ich schon";
   `state.ts` `Book.cur`, `newItems`, `suggestChapter`, `todayList` backlog/LRS limits; `Home.tsx` chapter select). 0.3.20 (`src/screens/Words.tsx` renders 30 entries per chapter, `shown` state + "Weitere anzeigen";
   adding a word shows the whole chapter). 0.3.19: nav guard gets the target view; 0.3.18: UI audit cleanup.
-  Versions 0.3.3 to 0.3.21 are taken. Whoever commits next takes 0.3.22 and adds its own `src/changelog.ts` entry on top.
+  Versions 0.3.3 to 0.3.22 are taken. Whoever commits next takes 0.3.23 and adds its own `src/changelog.ts` entry on top.
 - The games (`src/games/`, the game parts of `Games.tsx` and `styles.css`) were last changed in 0.3.9;
   check `git log` before editing them.
 - The web Claude owns the learning/progress logic: `src/state.ts` (`prog`, `sureLevel`,
