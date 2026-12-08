@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addDays, book, doneToday, SHOWN_GAMES, goalMet, goalOf, hardItems, items, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
+import { addDays, book, doneToday, SHOWN_GAMES, goalMet, goalOf, hardItems, items, suggestChapter, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav } from '../ui';
 import { CHANGELOG, VERSION } from '../changelog';
 import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
@@ -10,7 +10,7 @@ export function Home() {
   const d = useData();
   const b = book();
   const all = items(b), tp = prog(all), set = loadSet(b), hard = hardItems(b), spell = spellItems(b);
-  const { due, fresh, dueTotal } = todayList(b), nToday = due.length + fresh.length;
+  const { due, fresh } = todayList(b), sug = suggestChapter(b), nToday = due.length + fresh.length;
   const gd = doneToday(), goal = goalOf(), sd = streakDays(), nd = nextDue(b), lrs = d.settings.lrs.on;
   const met = goalMet(), practised = all.filter(i => (i.level || 0) >= 1).length, calm = lrs && d.settings.lrs.noPercent;
   const [, force] = useState(0);
@@ -27,8 +27,13 @@ export function Home() {
     {all.length > 0 && <section className="card today" id="today">
       <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
       {nToday > 0 ? <>
-        <p className="note" style={{ margin: '4px 0 4px' }}>{[due.length ? (dueTotal > due.length ? due.length + ' von ' + dueTotal + ' Wörtern' : due.length + (due.length === 1 ? ' Wort' : ' Wörter')) + ' zum Wiederholen' : '', fresh.length ? fresh.length + ' neue' : ''].filter(Boolean).join(' und ')}. Das dauert nur ein paar Minuten.</p>
+        <p className="note" style={{ margin: '4px 0 4px' }}>{[due.length ? due.length + (due.length === 1 ? ' Wort' : ' Wörter') + ' zum Wiederholen' : '', fresh.length ? fresh.length + ' neue' : ''].filter(Boolean).join(' und ')}. Das dauert ca. {Math.max(2, Math.ceil(nToday * 0.4))} Min.</p>
         <p className="note small" style={{ margin: '0 0 10px' }}>Neue Wörter schaust du dir erst an. Die anderen kennst du schon, sie werden wiederholt, damit du sie nicht vergisst.</p>
+        {b.chapters.length > 1 && <div className="curch">
+          <label>Neue Wörter aus <select id="curch" value={b.cur || ''} onChange={e => store.update(dd => { const x = dd.books.find(k => k.id === b.id); if (x) x.cur = e.target.value || undefined; })}>
+            <option value="">der Reihe nach</option>{b.chapters.filter(c => c.items.length).map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
+          {sug && <button className="btn ghost sm" id="sugch" onClick={() => store.update(dd => { const x = dd.books.find(k => k.id === b.id); if (x) x.cur = sug.id; })}>Weiter mit {sug.title}?</button>}
+        </div>}
         <button className="btn" id="todaybtn" onClick={startToday}>Los – {nToday} {nToday === 1 ? 'Wort' : 'Wörter'}</button>
       </> : <p className="note" style={{ margin: '4px 0 10px' }}>Für heute ist alles wiederholt. Gut gemacht!{nd ? ' Die nächsten Wörter sind ' + (nd === addDays(today(), 1) ? 'morgen' : 'am ' + nd.split('-').reverse().slice(0, 2).join('.') + '.') + ' dran.' : ''}</p>}
       <div className="goal" role="img" aria-label={lrs ? 'Heute geübt: ' + gd + ' Wörter' : 'Tagesziel: ' + Math.min(gd, goal) + ' von ' + goal + ' Wörtern'}>

@@ -8,7 +8,7 @@ import { mixMode, mixNext, type MixRound } from '../lib/mix';
 import * as I from '../icons';
 
 type QMode = Exclude<Mode, 'mix'>;
-interface Q { it: Item; neu?: boolean; /** mix: "new word" card shown before the first question (no answer, no points) */ intro?: boolean; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[]; /** single letters as tiles (reading/writing help) */ letters?: boolean }
+interface Q { it: Item; neu?: boolean; /** mix: "new word" card shown before the first question (no answer, no points) */ intro?: boolean; /** Heute dran: quick typing test chosen with "Kannte ich schon" */ quick?: boolean; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[]; /** single letters as tiles (reading/writing help) */ letters?: boolean }
 interface RunState {
   bookId: string; lang: Lang; pool: Item[]; all: Item[]; mode: Mode; dir: 'fd' | 'df' | 'mix';
   total: number; end: number; review: boolean; queue: Item[]; qTotal: number;
@@ -23,6 +23,8 @@ interface RunState {
   flashPts?: number; bonusN?: number; cn?: number;
   /** mix: words introduced in this round, word to ask right after its intro card */
   mixR?: MixRound;
+  /** Heute dran: next question is the quick test ("Kannte ich schon") */
+  quick?: boolean;
 }
 interface ResultState { limit?: boolean; n: number; ok: number; pts: number; best: number; wrong: Item[]; full: boolean; review: boolean; done: boolean; lang: Lang; kind?: 'due' | 'spell' }
 
@@ -43,7 +45,7 @@ function saveRun() {
       bookId: R.bookId, pool: R.pool.map(i => i.id), mode: R.mode, dir: R.dir, total: R.total, end: R.end, review: R.review,
       queue: R.queue.map(i => i.id), qTotal: R.qTotal, n: R.n, ok: R.ok, streak: R.streak, best: R.best, pts: R.pts,
       wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null, mixR: R.mixR,
-      q: q ? { id: q.it.id, neu: q.neu, intro: q.intro, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters } : null
+      q: q ? { id: q.it.id, neu: q.neu, intro: q.intro, quick: q.quick, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters } : null
     }));
   } catch { /* privat-Modus o. Ä. */ }
 }
@@ -164,7 +166,7 @@ function easier() {
 function next(render = true) {
   if (!R) return;
   if (R.over || (R.review && !R.queue.length && (R.q || R.n > 0))) { finish(true); return; }
-  let it: Item, mode = R.mode as Mode, intro = false;
+  let it: Item, mode = R.mode as Mode, intro = false, quick = false;
   if (R.mode === 'mix' && !R.review) {
     // mix round: no self-rated cards; a never-practised word is introduced once, then asked (see lib/mix.ts)
     const r0 = R, s = mixNext(r0.mixR || { introduced: [] }, () => pick(r0.pool, r0.prev), id => r0.pool.find(i => i.id === id), { voice: !noVoice(r0.lang) });
@@ -172,13 +174,18 @@ function next(render = true) {
   } else {
     it = R.review ? R.queue.shift()! : pick(R.pool, R.prev);
     if (mode === 'mix') mode = mixMode(it, { voice: !noVoice(R.lang) });
+    if (R.kind === 'due' && isNew(it)) {
+      // Heute dran: a new word gets the "Neues Wort" card first (no self-rating), then a multiple-choice / tile question
+      const seen = R.mixR?.introduced || [];
+      if (!seen.includes(it.id)) { intro = true; R.mixR = { introduced: [...seen, it.id] }; R.queue.unshift(it); }
+      else { mode = store.get().settings.lrs.on && it.kind === 'word' ? 'build' : 'mc'; if (R.quick) { quick = true; R.quick = false; if (it.kind === 'word') mode = 'type'; } }
+    }
   }
   R.prev = it;
   let dir = R.dir === 'mix' ? (Math.random() < 0.5 ? 'fd' : 'df') : R.dir;
   if (R.mode === 'mix' && mode === 'type' && it.kind === 'word' && R.kind !== 'spell' && store.get().settings.lrs.on && Math.random() < 0.6) mode = 'build';   // LRS: letter tiles are the default, typing the exception
   if (mode === 'listen' && noVoice(R.lang)) mode = it.kind === 'sentence' ? 'build' : 'mc';
-  if (R.kind === 'due' && isNew(it)) mode = 'flash';   // new words are introduced with a card first
-  else if (R.review && (mode === 'flash' || mode === 'listen')) mode = it.kind === 'sentence' ? 'build' : 'mc';
+  if (R.review && (mode === 'flash' || mode === 'listen')) mode = it.kind === 'sentence' ? 'build' : 'mc';
   if (R.kind === 'due' && !isNew(it)) mode = dueMode(it, mode);
   if (R.kind === 'spell') mode = 'type';
   if (R.kind !== 'spell') {
@@ -187,10 +194,10 @@ function next(render = true) {
   }
   if (R.kind !== 'spell' && mode === 'type' && it.kind === 'word' && store.get().settings.lrs.on && (R.tf?.[it.id] || 0) >= 2) mode = 'build';   // LRS: two wrong tries at typing, so offer letter tiles
   if (mode === 'listen') dir = 'fd';
-  if (mode === 'build' || R.kind === 'spell') dir = 'df';
+  if (mode === 'build' || mode === 'type' && quick || R.kind === 'spell') dir = 'df';
   const fwd = dir === 'fd', L = R.lang;
   const q: Q = intro ? { it, intro: true, mode: 'mc', ask: it.term, askL: L, ans: it.tr, ansL: 'de' }
-    : { it, neu: R.kind === 'due' && isNew(it), mode: mode as QMode, ask: fwd ? it.term : it.tr, askL: fwd ? L : 'de', ans: fwd ? it.tr : it.term, ansL: fwd ? 'de' : L };
+    : { it, neu: R.kind === 'due' && isNew(it), quick: quick || undefined, mode: mode as QMode, ask: fwd ? it.term : it.tr, askL: fwd ? L : 'de', ans: fwd ? it.tr : it.term, ansL: fwd ? 'de' : L };
   if (!intro && (q.mode === 'mc' || q.mode === 'listen')) {
     const key = q.ansL === 'de' ? 'tr' : 'term';
     const others = shuffle([...new Set(R.all.filter(x => x.kind === it.kind && x !== it).map(x => x[key]))].filter(a => a !== q.ans)).slice(0, 3);
@@ -267,6 +274,8 @@ function answer(res: CheckResult) {
       else if (!up && (it.level || 0) >= MAXLEVEL[q.mode] && (it.level || 0) < 5 && (!it.due || it.due <= t)) it.due = addDays(t, 1);   // this mode can't prove more: ask again soon with a better one
       else if (up || !it.due || it.due <= t) it.due = addDays(t, INTERVAL[Math.min(5, it.level || 0)]);
     });
+    // quick test passed on a never-practised word: it counts as known and starts at level 2
+    if (q.quick && res === 'ok' && levelBefore === 0) store.update(() => { it.level = 2; it.up = t; it.due = addDays(t, INTERVAL[2]); });
     // Points: half for "almost", for the same word from the 3rd time today and for mastered words;
     // self-rated cards at most 15 per round; streak bonus at most 3 times per round.
     const ld0 = store.get().learnDay, ld = ld0 && ld0.d === t ? { ...ld0 } : { d: t, n: 0, flash: 0, bonus: 0 };
@@ -396,7 +405,7 @@ function IntroCard({ q, lang, last }: { q: Q; lang: Lang; last: boolean }) {
     <div className="mode" id="introh">Neues Wort</div>
     <div className="ask" lang={lang}><span>{q.it.term}</span><SpeakBtn t={q.it.term} l={lang} /></div>
     <div className="back"><span lang="de">{q.it.tr}</span>{q.it.ex && <small className="ex" lang={lang}>{q.it.ex}</small>}</div>
-    <div className="acts"><button ref={btn} className="btn big" id="introNext" onClick={() => next()}
+    <div className="acts">{R?.kind === 'due' && q.it.kind === 'word' && !last && !store.get().settings.lrs.on && <button className="btn ghost" id="introQuick" onClick={() => { if (R) R.quick = true; next(); }}>Kannte ich schon</button>}<button ref={btn} className="btn big" id="introNext" onClick={() => next()}
       aria-label={last ? 'Zum Ergebnis' : 'Weiter – gleich wird das Wort ' + q.it.term + ' abgefragt'}>{last ? 'Ergebnis' : 'Weiter'}</button></div>
   </section>;
 }
@@ -465,8 +474,8 @@ export function Run() {
     </div>
     {r.paused ? <section className="card pausec" id="pausecard"><h2>Pause</h2><p className="note">Die Uhr steht. Weiter, wenn du bereit bist.</p><button className="btn big" onClick={resume}>Weiter</button></section> : <>
     {!lrsOn('noPercent') && <div className="meta"><span>{r.streak >= 3 ? r.streak + ' richtig in Folge' : ''}</span><span>Diese Runde: +<b id="rpts">{r.pts}</b></span></div>}
-    {q.intro ? <IntroCard q={q} lang={r.lang} last={r.over} /> : <section className="card qcard" id="q">
-      <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.neu ? 'Neues Wort – schau es dir an' : q.letters ? 'Buchstaben' : MODES[q.mode]}{q.mode === 'build' ? (q.letters ? ' · bau das Wort aus Buchstaben auf' : ' · bau den Satz auf ' + LANGN[r.lang]) : ''}
+    {q.intro ? <IntroCard q={q} lang={r.lang} last={r.over} /> : <section className="card qcard" id="q" data-neu={q.neu ? '1' : undefined}>
+      <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.letters ? 'Buchstaben' : MODES[q.mode]}{q.mode === 'build' ? (q.letters ? ' · bau das Wort aus Buchstaben auf' : ' · bau den Satz auf ' + LANGN[r.lang]) : ''}
         {lrsOn('readAll') && <SpeakBtn t={instruction(q, r.lang)} l="de" label="Aufgabe vorlesen" />}</div>
       {r.kind === 'spell' && !r.flipped && <div className="look">
         <div className="ask" lang={q.ansL}><span>{q.ans}</span><SpeakBtn t={q.ans} l={q.ansL} /></div>

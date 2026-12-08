@@ -3,6 +3,12 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.21', date: '2026-12-08', title: 'Heute dran: neue Wörter ohne Selbsttest', items: [
+    'Neue Wörter zeigt „Heute dran“ jetzt erst als Karte „Neues Wort“ und fragt sie dann direkt ab (Auswahl oder Buchstaben). Du musst dich nicht mehr selbst bewerten.',
+    'Wer ein neues Wort schon kennt, tippt „Kannte ich schon“ und schreibt es kurz. Stimmt es, springt das Wort gleich weiter nach oben.',
+    'Start: Unter „Heute dran“ wählst du das Kapitel, aus dem die neuen Wörter kommen. Sind die meisten Wörter eines Kapitels sicher, schlägt die App das nächste vor.',
+    'Statt „10 von 100 Wörtern“ steht dort jetzt, wie lange es ungefähr dauert. Stauen sich viele Wörter, kommen erst keine neuen dazu und zuerst die schwächeren dran. Beim Lesen-und-Schreiben-Modus ist die Menge kleiner.'
+  ] },
   { v: '0.3.20', date: '2026-12-08', title: 'Große Bücher bleiben flott', items: [
     'Vokabeln: Lange Kapitel zeigen zuerst 30 Einträge, mit „Weitere anzeigen“ kommen jeweils 30 dazu. Bei Büchern mit vielen Units und hunderten Wörtern lädt die Seite dadurch viel schneller.',
     'Start: Bei langen Kapitelnamen rutscht die Wortanzahl nicht mehr an den Rand. In der Spielauswertung bricht „0 / 0“ nicht mehr um.'

@@ -12,7 +12,7 @@ export type Dir = 'fd' | 'df' | 'mix';
     due = next day the word should be repeated (spaced repetition, YYYY-MM-DD) */
 export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; up?: string; day?: string; hits?: number; fg?: string; due?: string; optional?: boolean }
 export interface Chapter { id: string; title: string; items: Item[] }
-export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[] }
+export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[]; /** chapter the learner is working on now: new words in "Heute dran" come from it first */ cur?: string }
 /** all !== false: learn every non-empty chapter, including ones added later. */
 export interface LearnSet { ch: string[]; min: number; mode: Mode; dir: Dir; all?: boolean }
 /** "Leichter lesen & schreiben" (LRS mode). Reading/listening helpers are set by the child,
@@ -178,16 +178,36 @@ export const dueItems = (b: Book) => practicable(b)
   .sort((x, y) => (x.due || '0000').localeCompare(y.due || '0000') || (x.level || 0) - (y.level || 0));
 /** A word that was never practised yet. */
 export const isNew = (i: Item) => !i.due && !(i.level || 0) && !i.miss && !i.hits && !i.up;
-/** Words never practised yet, in book order. */
-export const newItems = (b: Book) => practicable(b).filter(isNew);
+/** Words never practised yet: the current chapter first (if the learner chose one), then book order. */
+export const newItems = (b: Book) => {
+  const cur = b.chapters.find(c => c.id === b.cur);
+  const first = cur ? cur.items.filter(i => !i.optional && isNew(i)) : [];
+  return [...first, ...practicable(b).filter(i => isNew(i) && !first.includes(i))];
+};
+/** Chapters that still hold never-practised words. */
+const hasNew = (c: Chapter) => c.items.some(i => !i.optional && isNew(i));
+/** The chapter the app suggests: the next one with new words after the current one, once the current one is
+    mostly known (level 2+, at most 15 or 20 % of its words left on level 0-1) or has no new words left. */
+export function suggestChapter(b: Book): Chapter | null {
+  const idx = Math.max(0, b.chapters.findIndex(c => c.id === b.cur));
+  const c = b.chapters[idx];
+  if (!c) return null;
+  const w = c.items.filter(i => !i.optional), rest = w.filter(i => (i.level || 0) < 2).length;
+  if (w.length && hasNew(c) && rest > Math.min(15, Math.ceil(w.length * 0.2))) return null;
+  return b.chapters.slice(idx + 1).find(hasNew) || (b.chapters.slice(0, idx).find(hasNew) ?? null);
+}
 /** New words started today, per book (every book has its own daily allowance). */
 export const newToday = (bookId: string) => (data.newDay && data.newDay.d === today() ? data.newDay.n[bookId] || 0 : 0);
 export const noteNew = (bookId: string) => store.update(d => { const t = today(), n = d.newDay && d.newDay.d === t ? d.newDay.n : {}; d.newDay = { d: t, n: { ...n, [bookId]: (n[bookId] || 0) + 1 } }; });
 /** What "Heute dran" practises: up to DUE_MAX due words plus up to NEW_PER_DAY new ones (fewer new ones if many are due). */
 export function todayList(b: Book): { due: Item[]; fresh: Item[]; dueTotal: number } {
-  const all = dueItems(b), due = all.slice(0, DUE_MAX);
-  const quota = Math.max(0, NEW_PER_DAY - newToday(b.id));
-  const fresh = newItems(b).slice(0, due.length >= DUE_MAX ? Math.min(2, quota) : quota);
+  const lrs = data.settings.lrs.on, dueMax = lrs ? 8 : DUE_MAX, newMax = lrs ? 3 : NEW_PER_DAY;
+  const all = dueItems(b), backlog = all.length > dueMax * 2;
+  // with a backlog: weaker words first, among equal levels the more recent ones; old ones come later (levels are never reset)
+  const pool = backlog ? [...all].sort((x, y) => (x.level || 0) - (y.level || 0) || (y.due || '').localeCompare(x.due || '')) : all;
+  const due = pool.slice(0, dueMax);
+  const quota = all.length > 30 ? 0 : Math.max(0, newMax - newToday(b.id));
+  const fresh = newItems(b).slice(0, due.length >= dueMax ? Math.min(2, quota) : quota);
   return { due, fresh, dueTotal: all.length };
 }
 export const goalOf = () => data.settings.goal || GOAL_DEFAULT;

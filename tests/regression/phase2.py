@@ -138,9 +138,9 @@ async def main():
 
         # ---- C: wrong answer pulls the word to tomorrow
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
-        # a new word answered with "Noch nicht" is no mistake, so first get to a word that is being repeated
+        # a new word answered wrongly is no mistake, so first get to a word that is being repeated
         for _ in range(10):
-            if 'Neues Wort' not in await pg.inner_text('#q .mode'): break
+            if not await pg.locator('#q[data-neu]').count(): break
             await solve(pg); await pg.wait_for_timeout(120)
             if await pg.locator('#nx').count(): await pg.click('#nx')
             await pg.wait_for_timeout(150)

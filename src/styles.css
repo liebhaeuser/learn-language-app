@@ -312,3 +312,7 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .wl+.more{width:100%;margin-top:10px}
 .stats b{white-space:nowrap}
 .chh b{min-width:0;overflow-wrap:anywhere}.chh span{flex:none}
+
+.curch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.curch label{font-size:.9rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.curch select{max-width:100%;min-height:44px;font:inherit}

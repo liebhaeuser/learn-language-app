@@ -23,13 +23,14 @@ async def m():
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
         neu = None
         for k in range(12):
-            if await pg.locator('#q .mode:has-text("Neues Wort")').count():
-                await pg.get_by_role('button', name='Umdrehen').click(); await pg.get_by_role('button', name='Noch nicht', exact=True).click(); neu = True; break
+            if await pg.locator('#q.intro').count(): await pg.click('#introNext'); await pg.wait_for_timeout(150)
+            if await pg.locator('#q[data-neu]').count():
+                await solve(pg, correct=False); neu = True; break
             await solve(pg); await pg.click('#nx'); await pg.wait_for_timeout(120)
         await pg.wait_for_timeout(500)
         d = await data(pg)
         its = [i for c in d['books'][1]['chapters'] for i in c['items']]
-        ok('S3 neues Wort "Noch nicht": kein Fehlerzähler', neu and not any((i.get('miss') or 0) > 0 and i.get('level',0) == 0 and i.get('hits') is None for i in its), neu)
+        ok('S3 neues Wort falsch: kein Fehlerzähler', neu and not any((i.get('miss') or 0) > 0 and i.get('level',0) == 0 and i.get('hits') is None for i in its), neu)
         # praise variety: no identical text twice in a row over many answers
         await pg.click('#nx'); await pg.wait_for_timeout(150)
         texts = []
