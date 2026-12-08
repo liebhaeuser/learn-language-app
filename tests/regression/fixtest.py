@@ -7,7 +7,8 @@ async def m():
         ctx, pg, errs = await newpage(b, lrs=True)
         # Sophie 1: reload after the last answer of a review session must not crash
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
-        for k in range(4): await solve(pg); await pg.click('#nx'); await pg.wait_for_timeout(150)
+        # LRS: 3 new words a day, so 3 questions
+        for k in range(2): await solve(pg); await pg.click('#nx'); await pg.wait_for_timeout(150)
         await solve(pg); await pg.wait_for_timeout(500)       # last question answered, "Ergebnis" not yet tapped
         await pg.reload(); await pg.wait_for_timeout(800)
         ok('S1 Neuladen nach letzter Antwort: kein Absturz (Startseite)', await pg.locator('#today').count() == 1, (await pg.inner_text('main'))[:60].replace('\n',' | '))
