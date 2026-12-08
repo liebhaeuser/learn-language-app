@@ -3,6 +3,11 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.18', date: '2026-12-08', title: 'Aufgeräumter', items: [
+    'Der blaue Kopfbereich auf dem Start hat keine Deko-Kreise mehr.',
+    '„Was ist neu?“: Die Versionsnummer steht als Text beim Datum statt in einem Schildchen.',
+    'Der Hinweis zum Installieren der App in den Einstellungen ist kürzer.'
+  ] },
   { v: '0.3.17', date: '2026-12-08', title: 'Sauberere Abstände auf dem Handy', items: [
     'Vokabeln: Bei langen Kapitelnamen rutschen die Knöpfe (nach oben, unten, umbenennen, löschen) in eine eigene Zeile, statt den Namen in eine schmale Spalte zu quetschen.',
     'Spiele: Die Anzeige oben rechts bricht nicht mehr mitten in „0 Treffer · 0 Fehler“ um.'

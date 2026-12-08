@@ -39,8 +39,6 @@ button{font:inherit;color:inherit}
 .seg span{display:block;font-weight:600}.seg small{color:var(--mut)}
 .seg[aria-pressed=true]{background:var(--paper);box-shadow:var(--sh2)}
 .hero{position:relative;overflow:hidden;background:var(--fill);color:#fff;border-radius:28px;padding:26px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;margin-bottom:18px;box-shadow:var(--sh2)}
-.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.1);pointer-events:none}
-.hero::before{width:260px;height:260px;right:-80px;top:-120px}.hero::after{width:160px;height:160px;right:90px;bottom:-110px;background:rgba(255,255,255,.07)}
 .hero p{margin:6px 0 18px;opacity:.85}
 .hero .btn{background:#fff;color:#2a35c9;position:relative}.hero .btn.alt{background:rgba(255,255,255,.16);color:#fff}.hero .acts{position:relative;align-items:center}.hero .sub{font-size:14px;opacity:.85;margin:10px 0 0}
 .ring{position:relative;width:108px;height:108px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*1%),rgba(255,255,255,.22) 0);display:grid;place-items:center}

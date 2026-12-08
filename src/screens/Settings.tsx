@@ -97,7 +97,7 @@ export function Settings() {
       <button className="btn ghost danger" onClick={() => ask('Wirklich alles zurücksetzen? Alle Bücher, Vokabeln, Punkte und Einstellungen gehen verloren.', 'Zurücksetzen', () => { store.reset(); nav('home'); toast('Zurückgesetzt'); })}>Alles zurücksetzen …</button>
     </section>
     <p className="note"><span id="ver" onClick={versionTap}>Version {VERSION}</span> · <button className="linkbtn" onClick={() => go('news')}>Was ist neu?</button></p>
-    <p className="note">Alle Daten bleiben auf diesem Gerät. Installiere die App über das Browser-Menü („App installieren“ bzw. „Zum Home-Bildschirm“), damit sie offline funktioniert und Daten nicht vom Browser gelöscht werden.</p>
+    <p className="note">Alle Daten bleiben auf diesem Gerät. Lege die App auf den Home-Bildschirm („App installieren“ im Browser-Menü), dann geht sie auch offline und nichts wird gelöscht.</p>
   </>;
 }
 
