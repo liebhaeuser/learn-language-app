@@ -78,7 +78,8 @@ async def main():
     ok('Beenden fragt nach', await pg.locator('.modal').count()==1)
     await pg.click('.modal button:has-text("Beenden")'); await pg.wait_for_timeout(300)
     res_txt=await pg.inner_text('main'); ok('Ergebnis mit Einordnung', await pg.locator('.verdict').count()==1, res_txt.split('\n')[0])
-    ok('Ich-hatte-recht nicht als Fehler gelistet', 'Nochmal üben' not in res_txt)
+    # (the first, random answer is a real mistake now and may be listed under "Nochmal üben"; the overridden word must not add a second one)
+    ok('Nur der echte Fehler ist gelistet', res_txt.count('Nochmal üben') <= 1)
     # games: locked tap + unlock confirm
     await pg.goto('http://127.0.0.1:8765/#games'); await pg.wait_for_timeout(300)
     await pg.locator('.game.locked').last.click(); await pg.wait_for_timeout(150)
