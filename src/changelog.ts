@@ -3,6 +3,13 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.27', date: '2026-12-10', title: 'Deine Daten sind besser geschützt', items: [
+    'Sind die gespeicherten Daten nicht lesbar, überschreibt die App sie nicht mehr. Du bekommst einen Hinweis, und eine Kopie bleibt erhalten.',
+    'Klappt das Speichern nicht (zum Beispiel weil der Speicher voll ist), steht ein Hinweis oben, und du kannst gleich eine Sicherung speichern.',
+    'Ist die App in zwei Fenstern offen, warnt sie, damit sich nichts überschreibt.',
+    'Eine Sicherungsdatei wird genauer geprüft, bevor sie geladen wird, und gleich danach gespeichert.',
+    'Nach zwei Wochen ohne Sicherung erinnert dich die Startseite. Das Banner „Neue Version verfügbar“ liegt jetzt unten und verdeckt die Kopfzeile nicht mehr.'
+  ] },
   { v: '0.3.26', date: '2026-12-10', title: 'Zwei Ansichten und der Lernpfad', items: [
     'Neu: „Mein Weg“. Die Kapitel des Buchs stehen als Stationen auf einem Pfad. Tippe ein Kapitel an, dann kommen die neuen Wörter von dort, und mit einem Knopf übst du es gleich. Fertige Kapitel haben „Gemeistert“.',
     'Ansicht Kompakt (Standard): unten Heute, Pfad, Spiele, Vokabeln und Mehr. Unter „Mehr“ findest du Frei üben, Scannen, Bücher und Einstellungen.',

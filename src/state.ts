@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { kvGet, kvSet } from './lib/db';
+import { kvLoad, kvSet } from './lib/db';
 import { seedBooks, swapEnglishBook } from './lib/seed';
 import { VERSION } from './changelog';
 
@@ -93,6 +93,13 @@ export const GAMES: GameMeta[] = [
 /** Games shown in the app (lists, unlock messages, counts). */
 /** Chapter state for the learning path: mastered = at least 5 words and 80 % sure. */
 export const chapterMastered = (c: Chapter) => c.items.filter(i => !i.optional).length >= 5 && prog(c.items) >= 80;
+/** Remind about a backup file: some progress exists and the last backup is missing or at least 14 days old. */
+export function backupDue(): boolean {
+  const n = data.books.reduce((a, b) => a + b.chapters.reduce((c, ch) => c + ch.items.filter(i => (i.level || 0) >= 1).length, 0), 0);
+  if (n < 20) return false;
+  if (!data.backup) return true;
+  return (Date.parse(today() + 'T12:00:00') - Date.parse(data.backup + 'T12:00:00')) / 86400000 >= 14;
+}
 export const SHOWN_GAMES = GAMES.filter(g => !g.hidden);
 
 function fresh(): Data {
@@ -106,22 +113,72 @@ let ver = 0;
 const subs = new Set<() => void>();
 let saveT: ReturnType<typeof setTimeout> | undefined;
 
-/** Is this a usable saved state (also used for backup files)? */
-export const validData = (d: unknown): d is Data => !!d && typeof d === 'object' && (d as Data).v === 1 && Array.isArray((d as Data).books) && (d as Data).books.every(b => b && typeof b.id === 'string' && Array.isArray(b.chapters));
-const merge = (d: Data): Data => ({ ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } });
-/** Replace everything with the data of a backup file. */
-export function replaceAll(d: Data) { data = merge(d); store.update(() => {}); }
+/** Is this a usable saved state (also used for backup files)? Checks the shape of books, chapters and words, not only the version. */
+const isItem = (i: unknown): i is Item => { const x = i as Item; return !!x && typeof x === 'object' && typeof x.id === 'string' && typeof x.term === 'string' && (x.tr === undefined || typeof x.tr === 'string') && (x.level === undefined || (typeof x.level === 'number' && isFinite(x.level))); };
+export const validData = (d: unknown): d is Data => {
+  const x = d as Data;
+  return !!x && typeof x === 'object' && x.v === 1 && (x.points === undefined || typeof x.points === 'number') && Array.isArray(x.books)
+    && x.books.every(b => b && typeof b.id === 'string' && typeof b.title === 'string' && Array.isArray(b.chapters)
+      && b.chapters.every(c => c && typeof c.id === 'string' && Array.isArray(c.items) && c.items.every(isItem)));
+};
+/** Upgrade older saved states to the current shape. Today there is only version 1; later versions get their step here. */
+function migrate(d: unknown): unknown { return d; }
+/** Keys that could pollute object prototypes are never taken over from a file. */
+const BAD = new Set(['__proto__', 'constructor', 'prototype']);
+function cleanKeys<T extends Record<string, unknown>>(o: T | undefined): T {
+  const r = Object.create(null) as Record<string, unknown>;
+  for (const k of Object.keys(o || {})) if (!BAD.has(k)) r[k] = (o as Record<string, unknown>)[k];
+  return { ...r } as T;
+}
+const merge = (d: Data): Data => ({ ...fresh(), ...d, books: d.books.map(b => ({ ...b, chapters: b.chapters.map(c => ({ ...c, items: c.items.map(i => ({ ...i, tr: i.tr ?? '', level: i.level ?? 0 })) })) })), sets: cleanKeys(d.sets), games: cleanKeys(d.games), settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } });
+
+/** What went wrong with the stored data (shown as a banner; as long as it is set, nothing is written). */
+export interface Health { load: '' | 'io' | 'invalid'; saveFailed: boolean; otherTab: boolean }
+let health: Health = { load: '', saveFailed: false, otherTab: false };
+const hsubs = new Set<() => void>();
+const setHealth = (p: Partial<Health>) => { health = { ...health, ...p }; hsubs.forEach(f => f()); };
+export function useHealth(): Health {
+  return useSyncExternalStore(f => { hsubs.add(f); return () => hsubs.delete(f); }, () => health);
+}
+/** After a load problem: continue with empty data anyway (the unreadable data stay in the browser as "data-corrupt"). */
+export function startFresh() { setHealth({ load: '' }); store.update(() => {}); }
+
+/** Replace everything with the data of a backup file and write it at once (a quick reload must not lose it). */
+export function replaceAll(d: Data) {
+  data = merge(d);
+  try { localStorage.removeItem('vokabel-run'); } catch { /* no storage */ }
+  store.update(() => {});
+  flush(true);
+}
 export async function initStore() {
-  const d = await kvGet<Data>('data');
-  if (validData(d)) data = merge(d);
+  let d: Data | undefined;
+  try { d = await kvLoad<Data>('data'); } catch { setHealth({ load: 'io' }); return; }   // never write over data we could not read
+  if (d !== undefined) {
+    d = migrate(d) as Data;
+    if (!validData(d)) { void kvSet('data-corrupt', d); setHealth({ load: 'invalid' }); return; }   // keep a copy, never overwrite
+    data = merge(d);
+  }
   if (d && d.seen === undefined) data.seen = '';   // existing users see the "new" hint once
   if (d && d.onboarded === undefined) data.onboarded = true;   // existing users: no first-start questions
   if (d && !d.enSwap) { data.books = swapEnglishBook(data.books); data.enSwap = 1; }
   try { const lp = Number(localStorage.getItem(PKEY)); if (lp > data.points) data.points = lp; } catch { /* no storage */ }
+  // a second tab or window of the app would overwrite this one's progress: tell it to reload
+  try {
+    chan = new BroadcastChannel('vokabeltraining');
+    chan.onmessage = () => { if (!health.otherTab) setHealth({ otherTab: true }); };
+  } catch { /* not available */ }
 }
-const flush = () => { if (saveT !== undefined) { clearTimeout(saveT); saveT = undefined; void kvSet('data', data); } };
+let chan: BroadcastChannel | undefined;
+function write() {
+  if (health.load) return;   // unreadable stored data: do not overwrite
+  void kvSet('data', data).then(ok => {
+    if (ok !== !health.saveFailed) setHealth({ saveFailed: !ok });
+    if (ok) { try { chan?.postMessage(1); } catch { /* closed */ } }
+  });
+}
+function flush(force = false) { if (saveT !== undefined || force) { clearTimeout(saveT); saveT = undefined; write(); } }
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', flush);
+  window.addEventListener('pagehide', () => flush());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 }
 export const store = {
@@ -129,7 +186,7 @@ export const store = {
   update(fn: (d: Data) => void) {
     fn(data); ver++; subs.forEach(f => f());
     try { localStorage.setItem(PKEY, String(data.points)); } catch { /* no storage */ }
-    clearTimeout(saveT); saveT = setTimeout(() => { saveT = undefined; void kvSet('data', data); }, 250);
+    clearTimeout(saveT); saveT = setTimeout(() => { saveT = undefined; write(); }, 250);
   },
   reset() { data = fresh(); this.update(() => {}); }
 };

@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
-import { useData, store } from '../state';
-import { go } from '../ui';
+import { useData, store, backupDue } from '../state';
+import { go, toast } from '../ui';
+import { saveBackup } from '../lib/backup';
 import { CHANGELOG, VERSION } from '../changelog';
 import * as I from '../icons';
 
@@ -16,6 +17,8 @@ export function More() {
   ];
   return <>
     <h2>{kid ? 'Für Eltern' : 'Mehr'}</h2>
+    {kid && backupDue() && <section className="card bkremind" id="bkremind"><p style={{ margin: 0 }}>{d.backup ? 'Die letzte Sicherung ist schon eine Weile her.' : 'Es gibt noch keine Sicherung.'}</p>
+      <button className="btn sm" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button></section>}
     <div className="morel">{rows.map(([id, t, s, Ico, fn]) => <button key={id} className="card morerow" id={'more-' + id} onClick={fn}>
       <span className="mi"><Ico /></span><span><b>{t}</b><small>{s}</small></span></button>)}</div>
     {kid && <button className="btn ghost" onClick={() => { store.update(dd => { dd.settings.layout = 'teen'; }); go('home'); }}>Zur Ansicht für Ältere wechseln</button>}

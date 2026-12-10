@@ -1,7 +1,8 @@
 import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
-import { useData } from './state';
-import { askSig, go, initNav, plusSig, toastSig, updateSig, viewSig, type View } from './ui';
+import { startFresh, useData, useHealth } from './state';
+import { saveBackup } from './lib/backup';
+import { askSig, go, toast, initNav, plusSig, toastSig, updateSig, viewSig, type View } from './ui';
 import * as I from './icons';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
@@ -29,6 +30,7 @@ export function App() {
   const a = askSig.use();
   const plus = plusSig.use();
   const upd = updateSig.use();
+  const hl = useHealth();
   const [plusList, setPlusList] = useState<{ id: number; n: number }[]>([]);
 
   useEffect(() => { const resumed = resumeRun(); initNav(resumed ? 'run' : 'home', resumed); }, []);
@@ -72,6 +74,12 @@ export function App() {
         {!kid && <button className="gear" aria-label="Einstellungen" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><I.Gear /></button>}
       </div>
     </div></header>
+    {(hl.load || hl.saveFailed || hl.otherTab) && <div className="healthbar" role="alert" id="healthbar">
+      {hl.load === 'io' && <><span>Die gespeicherten Daten konnten nicht gelesen werden. Es wird nichts überschrieben.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button><button className="btn sm ghost" onClick={startFresh}>Trotzdem neu starten</button></>}
+      {hl.load === 'invalid' && <><span>Die gespeicherten Daten sind beschädigt. Eine Kopie wurde aufgehoben. Es wird nichts überschrieben.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button><button className="btn sm ghost" onClick={startFresh}>Trotzdem neu starten</button></>}
+      {!hl.load && hl.saveFailed && <><span>Speichern hat nicht geklappt. Bitte jetzt eine Sicherung speichern.</span><button className="btn sm" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button></>}
+      {!hl.load && !hl.saveFailed && hl.otherTab && <><span>Die App ist noch in einem anderen Fenster offen. Lade neu, damit nichts überschrieben wird.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button></>}
+    </div>}
     <main id="main" className="wrap">{screen}</main>
     {upd && view !== 'run' && <div className="updbar" role="status" id="updbar"><span>Neue Version verfügbar</span><button className="btn sm" onClick={upd.apply}>Aktualisieren</button></div>}
     <div className={'toast' + (t ? ' on' : '')} role="status">{t && <><span>{t.text}</span>{t.act && <button className="tbtn" onClick={() => { toastSig.set(null); t.act!.fn(); }}>{t.act.label}</button>}</>}</div>

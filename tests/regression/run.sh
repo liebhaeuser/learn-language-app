@@ -26,7 +26,7 @@ if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/src/main.
 fi
 
 TESTS=("$@")
-[ ${#TESTS[@]} -eq 0 ] && TESTS=(apptest booktest chaptest lrstest lettertest forgivetest suretest pointstest round2 uxfix jonasfix phase2 phase2b newstest captest fixtest saytest mixintro backuptest layouttest)
+[ ${#TESTS[@]} -eq 0 ] && TESTS=(apptest booktest chaptest lrstest lettertest forgivetest suretest pointstest round2 uxfix jonasfix phase2 phase2b newstest captest fixtest saytest mixintro backuptest layouttest datatest)
 
 total_fail=0; total=0; bad=()
 for t in "${TESTS[@]}"; do

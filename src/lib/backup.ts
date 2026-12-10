@@ -15,6 +15,7 @@ export function saveBackup(): string {
 }
 /** Read a backup file; throws a German message if it is not usable. Nothing is changed. */
 export async function readBackup(file: File) {
+  if (file.size > 30 * 1024 * 1024) throw new Error('Die Datei ist zu groß für eine Sicherung.');
   let j: unknown;
   try { j = JSON.parse(await file.text()); } catch { throw new Error('Die Datei ist keine Sicherung (kein gültiges JSON).'); }
   const o = j as { app?: string; data?: unknown };

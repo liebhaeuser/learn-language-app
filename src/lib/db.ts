@@ -11,8 +11,14 @@ function open(): Promise<IDBDatabase> {
       if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
       if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio');
     };
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const d = r.result;
+      // another tab wants to upgrade: let go, the next call opens again
+      d.onversionchange = () => { d.close(); dbp = null; };
+      d.onclose = () => { dbp = null; };
+      res(d);
+    };
+    r.onerror = () => { dbp = null; rej(r.error); };   // a failed open must not stay cached: the next call tries again
   });
   return dbp;
 }
@@ -25,8 +31,10 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
     q.onerror = () => rej(q.error);
   });
 }
-export const kvGet = <T>(k: string) => tx<T | undefined>('kv', 'readonly', s => s.get(k) as IDBRequest<T | undefined>).catch(() => undefined);
-export const kvSet = (k: string, v: unknown) => tx('kv', 'readwrite', s => s.put(v, k)).catch(() => undefined);
+/** Read that reports errors (rejects) – used for the app data, so a failed read is never mistaken for "empty". */
+export const kvLoad = <T>(k: string) => tx<T | undefined>('kv', 'readonly', s => s.get(k) as IDBRequest<T | undefined>);
+/** Write that reports whether it worked. */
+export const kvSet = (k: string, v: unknown): Promise<boolean> => tx('kv', 'readwrite', s => s.put(v, k)).then(() => true, () => false);
 export const audioGet = (k: string) => tx<Blob | undefined>('audio', 'readonly', s => s.get(k) as IDBRequest<Blob | undefined>).catch(() => undefined);
 export const audioPut = (k: string, b: Blob) => tx('audio', 'readwrite', s => s.put(b, k)).catch(() => undefined);
 export const audioClear = () => tx('audio', 'readwrite', s => s.clear()).catch(() => undefined);

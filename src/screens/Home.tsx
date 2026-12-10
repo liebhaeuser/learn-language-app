@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { addDays, book, doneToday, SHOWN_GAMES, goalMet, goalOf, chapterMastered, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
-import { go, nav } from '../ui';
+import { addDays, backupDue, book, doneToday, SHOWN_GAMES, goalMet, goalOf, chapterMastered, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
+import { go, nav, toast } from '../ui';
+import { saveBackup } from '../lib/backup';
 import { CHANGELOG, VERSION } from '../changelog';
 import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
 import { hasVoice, onSpeechChange, piperReady, wsKnown } from '../lib/speech';
@@ -42,6 +43,8 @@ export function Home() {
   }
   return <>
     {books}
+    {backupDue() && <section className="card bkremind" id="bkremind"><p style={{ margin: 0 }}>{d.backup ? 'Die letzte Sicherung ist schon eine Weile her.' : 'Du hast noch keine Sicherung.'} So geht nichts verloren, wenn das Handy kaputtgeht.</p>
+      <button className="btn sm" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button></section>}
     {all.length > 0 && <section className="card today" id="today">
       <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
       {nToday > 0 ? <>
