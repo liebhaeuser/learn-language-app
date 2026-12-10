@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { startFresh, useData, useHealth } from './state';
 import { saveBackup } from './lib/backup';
 import { askSig, go, toast, initNav, plusSig, toastSig, updateSig, viewSig, type View } from './ui';
@@ -20,6 +20,8 @@ type Tab = [View, string, () => JSX.Element];
 /** Compact layout (older learners): today, path, games, words, more. Simple layout (children): start, games, my way. */
 const TABS_TEEN: Tab[] = [['home', 'Heute', I.Home], ['path', 'Pfad', I.Path], ['games', 'Spiele', I.Trophy], ['words', 'Vokabeln', I.List], ['more', 'Mehr', I.More]];
 const TABS_KID: Tab[] = [['home', 'Start', I.Home], ['games', 'Spiele', I.Trophy], ['path', 'Mein Weg', I.Path]];
+/** Page titles for the browser tab and screen readers. */
+const TITLES: Record<string, string> = { home: 'Heute', path: 'Mein Weg', games: 'Spiele', words: 'Vokabeln', more: 'Mehr', setup: 'Frei üben', scan: 'Scannen', settings: 'Einstellungen', books: 'Bücher', news: 'Was ist neu', run: 'Lernen', result: 'Ergebnis', game: 'Spiel' };
 /** Screens that belong to the "Mehr" tab. */
 const MORE_VIEWS: View[] = ['setup', 'scan', 'settings', 'books', 'news', 'more'];
 
@@ -35,6 +37,20 @@ export function App() {
 
   useEffect(() => { const resumed = resumeRun(); initNav(resumed ? 'run' : 'home', resumed); }, []);
   useEffect(() => { document.body.dataset.view = view; }, [view]);
+  // new screen: update the page title and move the focus to the content (not into a question or a game, they manage their own focus)
+  const firstView = useRef(true);
+  useEffect(() => {
+    document.title = (TITLES[view] || 'App') + ' – Vokabeltraining';
+    if (firstView.current) { firstView.current = false; return; }
+    if (view !== 'run' && view !== 'game') document.getElementById('main')?.focus({ preventScroll: true });
+  }, [view]);
+  // dialog: remember the focused element and give the focus back when it closes
+  const lastFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (a) { lastFocus.current = document.activeElement as HTMLElement | null; return; }
+    const el = lastFocus.current; lastFocus.current = null;
+    if (el && document.contains(el) && el !== document.body) el.focus({ preventScroll: true });
+  }, [a]);
   // Escape closes the confirmation dialog
   useEffect(() => { if (!a) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') askSig.set(null); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [a]);
   const lrsRead = d.settings.lrs.on && d.settings.lrs.readable;
@@ -66,7 +82,7 @@ export function App() {
     default: screen = <Home />;
   }
   return <>
-    <header className="top"><div className="wrap">
+    <header className="top" inert={a ? true : undefined}><div className="wrap">
       <button className="brand" onClick={() => go('home')}><I.Logo />Vokabeltraining</button>
       <div className="topr">
         <div className="pts" id="pts"><I.Star /><b id="ptsN">{d.points}</b><span className="sr"> Punkte</span>
@@ -80,16 +96,17 @@ export function App() {
       {!hl.load && hl.saveFailed && <><span>Speichern hat nicht geklappt. Bitte jetzt eine Sicherung speichern.</span><button className="btn sm" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button></>}
       {!hl.load && !hl.saveFailed && hl.otherTab && <><span>Die App ist noch in einem anderen Fenster offen. Lade neu, damit nichts überschrieben wird.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button></>}
     </div>}
-    <main id="main" className="wrap">{screen}</main>
+    <main id="main" className="wrap" tabIndex={-1} inert={a ? true : undefined}>{screen}</main>
     {upd && view !== 'run' && <div className="updbar" role="status" id="updbar"><span>Neue Version verfügbar</span><button className="btn sm" onClick={upd.apply}>Aktualisieren</button></div>}
-    <div className={'toast' + (t ? ' on' : '')} role="status">{t && <><span>{t.text}</span>{t.act && <button className="tbtn" onClick={() => { toastSig.set(null); t.act!.fn(); }}>{t.act.label}</button>}</>}</div>
+    <div className="sr-live" role="status" aria-live="polite">{t ? t.text : ''}</div>
+    <div className={'toast' + (t ? ' on' : '')}>{t && <><span>{t.text}</span>{t.act && <button className="tbtn" onClick={() => { toastSig.set(null); t.act!.fn(); }}>{t.act.label}</button>}</>}</div>
     {a && <div className="modal" onClick={e => { if (e.target === e.currentTarget) askSig.set(null); }}>
-      <div className="card" role="dialog" aria-modal="true"><p>{a.text}</p>
+      <div className="card" role="dialog" aria-modal="true" aria-labelledby="dlgt"><p id="dlgt">{a.text}</p>
         <div className="acts">{a.soft
           ? <><button className="btn" autoFocus onClick={() => askSig.set(null)}>{a.no}</button><button className="btn ghost" onClick={() => { askSig.set(null); a.fn(); }}>{a.yes}</button></>
           : <><button className={'btn' + (a.danger ? ' red' : '')} autoFocus={!a.danger} onClick={() => { askSig.set(null); a.fn(); }}>{a.yes}</button><button className="btn ghost" autoFocus={a.danger} onClick={() => askSig.set(null)}>{a.no}</button></>}</div>
       </div></div>}
-    <nav className="tabs" aria-label="Hauptmenü">
+    <nav className="tabs" aria-label="Hauptmenü" inert={a ? true : undefined}>
       {tabs.map(([v, label, Ico]) => <button key={v} data-tab={v} aria-current={view === v || (v === 'more' && MORE_VIEWS.includes(view)) ? 'page' : undefined} onClick={() => go(v)}><Ico />{label}</button>)}
     </nav>
   </>;

@@ -93,7 +93,7 @@ export function GameScreen() {
     <div className="runtop"><button className="btn ghost" onClick={() => { if (api.current && !sumRef.current) api.current.end(); else nav('games'); }}>Beenden</button><h2 style={{ margin: 0 }}>{meta.n}</h2></div>
     <div className="gstage" ref={stage} key={run}>
       <div className="hud" ref={hud} />
-      {err && <div className="msg">{err}{!err.includes('mindestens') && <div><button className="btn" style={{ marginTop: 12 }} onClick={() => setRun(r => r + 1)}>Nochmal versuchen</button></div>}</div>}
+      {err && <div className="msg" role="alert">{err}{!err.includes('mindestens') && <div><button className="btn" style={{ marginTop: 12 }} onClick={() => setRun(r => r + 1)}>Nochmal versuchen</button></div>}</div>}
       {sum && <div className="over"><div className="card gsum">
         <h2>{sum.title}</h2>
         <div className="stats">{sum.stats.map(([l, v]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>

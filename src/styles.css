@@ -5,8 +5,8 @@
    LAYOUT: eine Spalte bis 720px, schwebender Header, fixe Tab-Leiste unten */
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f4f9,#0b0d14);--paper:light-dark(#ffffff,#151926);--paper2:light-dark(#eef0f7,#1d2233);
---ink:light-dark(#11142a,#eef0fb);--mut:light-dark(#6a7090,#9aa1bf);--line:light-dark(#e4e7f1,#262c40);
---blue:light-dark(#4353ff,#8e98ff);--fill:light-dark(#4353ff,#4c59f0);--blueInk:#fff;--coral:#ff6b57;--coralT:light-dark(#c2412f,#ff8f80);--ok:light-dark(#0f9f6e,#3ddc97);--soft:light-dark(#e9ebff,#232a4a);
+--ink:light-dark(#11142a,#eef0fb);--mut:light-dark(#5a607e,#9aa1bf);--line:light-dark(#e4e7f1,#262c40);
+--blue:light-dark(#4353ff,#8e98ff);--fill:light-dark(#4353ff,#4c59f0);--blueInk:#fff;--coral:#ff6b57;--coralT:light-dark(#c2412f,#ff8f80);--ok:light-dark(#0b7a55,#3ddc97);--soft:light-dark(#e9ebff,#232a4a);
 --sh:light-dark(0 1px 2px rgba(17,20,42,.05),0 0 0 transparent);--sh2:light-dark(0 10px 30px -12px rgba(17,20,42,.18),0 10px 30px -12px rgba(0,0,0,.6))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -55,7 +55,7 @@ button{font:inherit;color:inherit}
 .tile svg{width:40px;height:40px;padding:9px;border-radius:12px;background:var(--soft);color:var(--blue);margin-bottom:8px}.tile b{font-weight:600}.tile small{color:var(--mut)}
 .setts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:18px 2px 0}
 .setts label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
-.setts input{appearance:none;width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;margin:0}
+.setts input{appearance:none;width:44px;height:26px;border-radius:99px;background:light-dark(#8a90ab,#5a6180);position:relative;cursor:pointer;transition:background .2s;margin:0}
 .setts input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
 .setts input:checked{background:var(--fill)}.setts input:checked::after{transform:translateX(18px)}
 .note{color:var(--mut);font-size:14px;margin-top:18px}
@@ -152,7 +152,7 @@ button{font:inherit;color:inherit}
 .over .gsum{max-width:440px;max-height:calc(100% - 16px);overflow:auto;text-align:left}.gsum h2{text-align:center}.gsum .wl li{grid-template-columns:auto minmax(0,1fr) auto}.gsum .tr{font-size:14px}
 .msg{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);padding:16px;border-radius:16px;background:rgba(255,255,255,.94);text-align:center;color:#11142a;font-weight:600}
 .tabs{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:flex;gap:4px;padding:6px;border-radius:24px;background:var(--paper);box-shadow:var(--sh2),inset 0 0 0 1px var(--line);width:min(440px,calc(100% - 24px))}
-.tabs button{flex:1;border:0;background:transparent;border-radius:18px;padding:7px 4px;display:grid;justify-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--mut);cursor:pointer;min-height:52px}
+.tabs button{flex:1;border:0;background:transparent;border-radius:18px;padding:7px 4px;display:grid;justify-items:center;gap:2px;font-size:.75rem;font-weight:600;color:var(--mut);cursor:pointer;min-height:52px;overflow-wrap:anywhere}
 .tabs svg{width:22px;height:22px}
 .tabs button[aria-current=page]{background:var(--soft);color:var(--blue)}
 body[data-view=run] .tabs,body[data-view=game] .tabs{display:none}
@@ -319,13 +319,13 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 
 /* tab bar with five tabs: a bit tighter */
 .tabs button{min-width:0}
-.tabs button[data-tab=words],.tabs button[data-tab=more],.tabs button[data-tab=games],.tabs button[data-tab=path]{font-size:11.5px}
+.tabs button[data-tab=words],.tabs button[data-tab=more],.tabs button[data-tab=games],.tabs button[data-tab=path]{font-size:.75rem}
 /* simple layout: three big tiles */
 .kidtiles{display:grid;gap:12px;margin:8px 0 14px}
 .ktile{border:0;border-radius:28px;padding:22px;min-height:132px;text-align:left;display:grid;align-content:center;gap:6px;cursor:pointer;color:#fff;font:inherit}
 .ktile b{font-family:Outfit,Inter,sans-serif;font-size:28px;line-height:1.1}
 .ktile span{font-size:15px;line-height:1.35;opacity:.95}
-.ktile.blue{background:var(--fill)}.ktile.coral{background:#e8553a}.ktile.white{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.ktile.blue{background:var(--fill)}.ktile.coral{background:#c7432b}.ktile.white{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 .kidfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mut)}
 .kidfoot .linkbtn{min-height:44px}
 /* "Mehr" page */
@@ -340,7 +340,7 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .pnode.r{padding-left:44px}
 .pnode b{display:block}.pnode small{display:block;color:var(--mut);font-size:13px}
 .pdot{width:60px;height:60px;border-radius:50%;border:0;background:#e3e6f6;color:var(--mut);font:700 20px Outfit,Inter,sans-serif;cursor:pointer;flex:none;box-shadow:0 3px 0 rgba(0,0,0,.1)}
-.pdot.done{background:#2a9d8f;color:#fff}.pdot.cur{background:var(--fill);color:#fff;outline:3px solid #fff;box-shadow:0 0 0 3px var(--fill)}
+.pdot.done{background:#1f7a6f;color:#fff}.pdot.cur{background:var(--fill);color:#fff;outline:3px solid var(--blue);outline-offset:3px;box-shadow:0 0 0 3px var(--fill)}
 .pathgo{position:sticky;bottom:84px;padding-top:6px}.pathgo .btn{width:100%}
 /* Heute dran stands out on the compact start page */
 #today{box-shadow:inset 0 0 0 2px var(--fill),var(--sh2)}
@@ -350,3 +350,9 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .healthbar span{flex:1 1 220px}
 .bkremind{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .bkremind p{flex:1 1 220px}
+
+/* 0.3.30: tap targets, sizes that follow the browser's font size, calmer scrolling */
+.btn.sm,.tbtn,.srow .exi{min-height:44px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.sr-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#main:focus{outline:none}

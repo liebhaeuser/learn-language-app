@@ -3,6 +3,12 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.30', date: '2026-12-10', title: 'Besser lesbar und bedienbar', items: [
+    'Kräftigere Farben: grauer Text, grüne Haken, die Kachel „Spielen“ und der Lernpfad sind jetzt besser zu lesen.',
+    'Kleine Knöpfe sind jetzt mindestens 44 Pixel hoch. Die Menüleiste folgt der Schriftgröße des Browsers.',
+    'Fenster mit Fragen („Wirklich löschen?“) sperren den Hintergrund. Danach springt der Fokus zurück. Beim Seitenwechsel ändert sich der Titel, und Hinweise werden vorgelesen.',
+    'Hinweis: Die Spiele lassen sich weiterhin nur mit Touch oder Maus bedienen.'
+  ] },
   { v: '0.3.29', date: '2026-12-10', title: 'Ruhiger lernen', items: [
     'Mit „Leichter lesen“ fragt die Startseite, ob du lieber drei große Knöpfe möchtest.',
     'Im ruhigen Modus stehen keine Minuten und keine Punktezahlen mehr auf Startseite und Spieleseite. Statt „Zeit um!“ steht „Geschafft – gut gemacht!“.',
