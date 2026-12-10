@@ -76,6 +76,10 @@ async def m():
         # time box runs out while a "new word" card is open: the button leads to the result
         ctx2, pg2, errs2 = await newpage(b, lrs=False)
         await setup(pg2, mode='Mix', mins='2 Min.')
+        for _ in range(8):   # sentences never get an intro card: start again until the round begins with a word
+            await pg2.wait_for_timeout(400)
+            if await pg2.locator('#q.intro').count(): break
+            await quit_run(pg2); await setup(pg2, mode='Mix', mins='2 Min.')
         ok('M12 neue Runde beginnt mit "Neues Wort"', await pg2.locator('#q.intro').count() == 1)
         await pg2.evaluate("localStorage.setItem('__off', String(3 * 60000))"); await pg2.wait_for_timeout(800)
         ok('M13 Zeit um: Knopf "Ergebnis"', (await pg2.inner_text('#introNext')).strip() == 'Ergebnis')
