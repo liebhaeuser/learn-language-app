@@ -17,6 +17,7 @@ export interface Toast { id: number; text: string; act?: { label: string; fn: Fn
 export const toastSig = signal<Toast | null>(null);
 let toastT: ReturnType<typeof setTimeout> | undefined;
 export function toast(text: string, ms = 2600, act?: Toast['act']) {
+  if (act) ms = Math.max(ms, 8000);   // a toast with a button needs time to be read and used
   toastSig.set({ id: Date.now(), text, act });
   clearTimeout(toastT); toastT = setTimeout(() => toastSig.set(null), ms);
 }

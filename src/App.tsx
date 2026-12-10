@@ -42,6 +42,7 @@ export function App() {
   useEffect(() => {
     document.title = (TITLES[view] || 'App') + ' – Vokabeltraining';
     if (firstView.current) { firstView.current = false; return; }
+    if (view === 'result') { const h = document.querySelector<HTMLElement>('#main h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); return; } }
     if (view !== 'run' && view !== 'game') document.getElementById('main')?.focus({ preventScroll: true });
   }, [view]);
   // dialog: remember the focused element and give the focus back when it closes
@@ -90,14 +91,14 @@ export function App() {
         {!kid && <button className="gear" aria-label="Einstellungen" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><I.Gear /></button>}
       </div>
     </div></header>
-    {(hl.load || hl.saveFailed || hl.otherTab) && <div className="healthbar" role="alert" id="healthbar">
+    {(hl.load || hl.saveFailed || hl.otherTab) && <div className="healthbar" role="alert" id="healthbar" inert={a ? true : undefined}>
       {hl.load === 'io' && <><span>Die gespeicherten Daten konnten nicht gelesen werden. Es wird nichts überschrieben.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button><button className="btn sm ghost" onClick={startFresh}>Trotzdem neu starten</button></>}
       {hl.load === 'invalid' && <><span>Die gespeicherten Daten sind beschädigt. Eine Kopie wurde aufgehoben. Es wird nichts überschrieben.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button><button className="btn sm ghost" onClick={startFresh}>Trotzdem neu starten</button></>}
       {!hl.load && hl.saveFailed && <><span>Speichern hat nicht geklappt. Bitte jetzt eine Sicherung speichern.</span><button className="btn sm" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button></>}
       {!hl.load && !hl.saveFailed && hl.otherTab && <><span>Die App ist noch in einem anderen Fenster offen. Lade neu, damit nichts überschrieben wird.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button></>}
     </div>}
     <main id="main" className="wrap" tabIndex={-1} inert={a ? true : undefined}>{screen}</main>
-    {upd && view !== 'run' && <div className="updbar" role="status" id="updbar"><span>Neue Version verfügbar</span><button className="btn sm" onClick={upd.apply}>Aktualisieren</button></div>}
+    {upd && view !== 'run' && <div className="updbar" role="status" id="updbar" inert={a ? true : undefined}><span>Neue Version verfügbar</span><button className="btn sm" onClick={upd.apply}>Aktualisieren</button></div>}
     <div className="sr-live" role="status" aria-live="polite">{t ? t.text : ''}</div>
     <div className={'toast' + (t ? ' on' : '')}>{t && <><span>{t.text}</span>{t.act && <button className="tbtn" onClick={() => { toastSig.set(null); t.act!.fn(); }}>{t.act.label}</button>}</>}</div>
     {a && <div className="modal" onClick={e => { if (e.target === e.currentTarget) askSig.set(null); }}>

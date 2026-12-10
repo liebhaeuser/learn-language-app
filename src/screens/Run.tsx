@@ -27,6 +27,8 @@ interface RunState {
   quick?: boolean;
   /** Heute dran: how often a missed word was put back into the queue */
   again?: Record<string, number>;
+  /** Heute dran: id of the new word whose translation was already shown (so reloading doesn't turn "Kannte ich schon" into a free look) */
+  shown?: string;
 }
 interface ResultState { limit?: boolean; n: number; ok: number; pts: number; best: number; wrong: Item[]; full: boolean; review: boolean; done: boolean; lang: Lang; kind?: 'due' | 'spell' }
 
@@ -46,7 +48,7 @@ function saveRun() {
     localStorage.setItem(RKEY, JSON.stringify({
       bookId: R.bookId, pool: R.pool.map(i => i.id), mode: R.mode, dir: R.dir, total: R.total, end: R.end, review: R.review,
       queue: R.queue.map(i => i.id), qTotal: R.qTotal, n: R.n, ok: R.ok, streak: R.streak, best: R.best, pts: R.pts,
-      wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null, mixR: R.mixR,
+      wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null, mixR: R.mixR, shown: R.shown,
       q: q ? { id: q.it.id, neu: q.neu, intro: q.intro, quick: q.quick, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters } : null
     }));
   } catch { /* privat-Modus o. Ä. */ }
@@ -68,7 +70,7 @@ function resumeRun2(): boolean {
   if (!pool.length) { clearRun(); return false; }
   R = { bookId: b.id, lang: b.lang, pool, all: items(b).filter(i => !i.optional), mode: d.mode, dir: d.dir, total: d.total, end: d.end, review: !!d.review,
     queue: get(d.queue), qTotal: d.qTotal || 0, n: d.n || 0, ok: d.ok || 0, streak: d.streak || 0, best: d.best || 0, pts: d.pts || 0, wrong: get(d.wrong),
-    q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null, kind: d.kind, limit: d.limit, mixR: d.mixR };
+    q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null, kind: d.kind, limit: d.limit, mixR: d.mixR, shown: d.shown };
   if (d.left != null) { R.paused = Date.now(); R.end = R.paused + d.left; }
   if (R.limit && R.n >= R.limit) R.over = true;
   // the last question was already answered when the app closed: show the result instead of asking again
@@ -138,11 +140,11 @@ function dueMode(it: Item, mode: Mode): Mode {
   const lv = it.level || 0, voice = !noVoice(R!.lang), r = Math.random();
   if (it.kind === 'sentence') return 'build';
   if (store.get().settings.lrs.on) {
-    if (lv >= 3) return voice && r < 0.3 ? 'listen' : 'build';
+    if (lv >= 3) return 'build';   // listening proves at most level 3
     if (lv === 2) return voice && r < 0.3 ? 'listen' : r < 0.65 ? 'build' : 'mc';
     return lv === 1 && voice && r < 0.3 ? 'listen' : 'mc';
   }
-  if (lv >= 3) return voice && r < 0.3 ? 'listen' : 'type';
+  if (lv >= 3) return 'type';   // listening proves at most level 3
   if (lv === 2) return voice && r < 0.3 ? 'listen' : r < 0.65 ? 'type' : 'mc';
   return mode === 'type' ? 'type' : 'mc';
 }
@@ -205,7 +207,7 @@ function next(render = true) {
   if (mode === 'listen') dir = 'fd';
   if (mode === 'build' || mode === 'type' && quick || R.kind === 'spell') dir = 'df';
   // Heute dran: typing always asks for the foreign word (production); about every third multiple-choice question of a known word does too
-  else if (R.kind === 'due' && it.kind === 'word' && !intro && R.dir !== 'fd') { if (mode === 'type') dir = 'df'; else if (mode === 'mc' && !isNew(it) && Math.random() < 0.34) dir = 'df'; }
+  else if (R.kind === 'due' && it.kind === 'word' && !intro && R.dir !== 'fd') { if (mode === 'type') dir = 'df'; else if (mode === 'mc' && !isNew(it) && !store.get().settings.lrs.on && Math.random() < 0.34) dir = 'df'; }
   const fwd = dir === 'fd', L = R.lang;
   const q: Q = intro ? { it, intro: true, mode: 'mc', ask: it.term, askL: L, ans: it.tr, ansL: 'de' }
     : { it, neu: R.kind === 'due' && isNew(it), quick: quick || undefined, mode: mode as QMode, ask: fwd ? it.term : it.tr, askL: fwd ? L : 'de', ans: fwd ? it.tr : it.term, ansL: fwd ? 'de' : L };
@@ -425,8 +427,8 @@ function IntroCard({ q, lang, last }: { q: Q; lang: Lang; last: boolean }) {
   const btn = useRef<HTMLButtonElement>(null);
   // Heute dran: the translation stays hidden first, so "Kannte ich schon" is a real pre-test (the answer is not on the screen)
   const pre = R?.kind === 'due' && q.it.kind === 'word' && !last && !store.get().settings.lrs.on;
-  const [shown, setShown] = useState(!pre);
-  useEffect(() => { setShown(!pre); }, [q, pre]);
+  const [shown, setShown] = useState(!pre || R?.shown === q.it.id);
+  useEffect(() => { setShown(!pre || R?.shown === q.it.id); }, [q, pre]);
   useEffect(() => {
     btn.current?.focus();
     void speak(q.it.term, lang, { queue: true }); noteHeard(q.it.term);
@@ -439,10 +441,10 @@ function IntroCard({ q, lang, last }: { q: Q; lang: Lang; last: boolean }) {
       ? <div className="back"><span lang="de">{q.it.tr}</span>{q.it.ex && <small className="ex" lang={lang}>{q.it.ex}</small>}</div>
       : <p className="note" style={{ textAlign: 'center' }}>Kennst du das Wort schon?</p>}
     <div className="acts">{!shown
-      ? <><button ref={btn} className="btn big" id="introShow" onClick={() => setShown(true)}>Übersetzung zeigen</button>
+      ? <><button ref={btn} className="btn big" id="introShow" onClick={() => { if (R) { R.shown = q.it.id; saveRun(); } setShown(true); }}>Übersetzung zeigen</button>
         <button className="btn ghost" id="introQuick" onClick={() => { if (R) R.quick = true; next(); }}>Kannte ich schon</button></>
       : <button ref={btn} className="btn big" id="introNext" onClick={() => next()}
-        aria-label={last ? 'Zum Ergebnis' : 'Weiter – gleich wird das Wort ' + q.it.term + ' abgefragt'}>{last ? 'Ergebnis' : 'Weiter'}</button>}</div>
+        aria-label={last ? 'Zum Ergebnis' : pre ? q.it.term + ' heißt ' + q.it.tr + '. Weiter, gleich wird das Wort abgefragt' : 'Weiter – gleich wird das Wort ' + q.it.term + ' abgefragt'}>{last ? 'Ergebnis' : 'Weiter'}</button>}</div>
   </section>;
 }
 
@@ -593,7 +595,7 @@ export function Result() {
       ? <div className="stats"><div><b>{Math.max(0, r.n - r.wrong.length)}</b><span>gewusst</span></div><div><b>{r.wrong.length}</b><span>üben wir noch</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>
       : <div className="stats"><div><b>{r.n}</b><span>Fragen</span></div><div><b>{pct}%</b><span>richtig</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>}
     {r.full && <p className="bonus">inklusive 20 Bonuspunkte {lrsOn('hideTimer') ? 'fürs Dranbleiben' : 'für die ganze Timebox'}</p>}
-    {r.kind === 'due' && r.done && tmr > 0 && <p className="note">Morgen warten ca. {tmr} {tmr === 1 ? 'Wort' : 'Wörter'} auf dich, das dauert etwa {Math.max(2, Math.ceil(tmr * 0.4))} Min.</p>}
+    {r.kind === 'due' && r.done && tmr > 0 && <p className="note">Morgen warten ca. {tmr} {tmr === 1 ? 'Wort' : 'Wörter'} auf dich{lrsOn('noPercent') ? '.' : ', das dauert etwa ' + Math.max(2, Math.ceil(tmr * 0.4)) + ' Min.'}</p>}
     {r.best >= 5 && !lrsOn('noPercent') && <p>Beste Serie: {r.best} richtig hintereinander</p>}
     {r.n > 0 && r.kind !== 'spell' && <p className="verdict">{verdict(pct, r.wrong.length, lrsOn('noPercent'))}</p>}
     {r.wrong.length ? <>

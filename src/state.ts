@@ -121,6 +121,21 @@ export const validData = (d: unknown): d is Data => {
     && x.books.every(b => b && typeof b.id === 'string' && typeof b.title === 'string' && Array.isArray(b.chapters)
       && b.chapters.every(c => c && typeof c.id === 'string' && Array.isArray(c.items) && c.items.every(isItem)));
 };
+/** Repair small defects instead of rejecting the whole state: missing/odd fields on books, chapters and words. */
+export function repair(d: unknown): unknown {
+  const x = d as Data;
+  if (!x || typeof x !== 'object' || x.v !== 1 || !Array.isArray(x.books)) return d;
+  const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+  const books = x.books.filter(b => b && typeof b === 'object' && typeof b.id === 'string').map(b => ({
+    ...b, title: str(b.title), lang: b.lang === 'fr' ? 'fr' as const : 'en' as const,
+    chapters: (Array.isArray(b.chapters) ? b.chapters : []).filter(c => c && typeof c === 'object' && typeof c.id === 'string').map(c => ({
+      ...c, title: str(c.title),
+      items: (Array.isArray(c.items) ? c.items : []).filter(i => i && typeof i === 'object' && typeof i.id === 'string' && typeof i.term === 'string').map(i => ({
+        ...i, tr: str(i.tr), level: typeof i.level === 'number' && isFinite(i.level) ? i.level : 0 }))
+    }))
+  }));
+  return { ...x, books };
+}
 /** Upgrade older saved states to the current shape. Today there is only version 1; later versions get their step here. */
 function migrate(d: unknown): unknown { return d; }
 /** Keys that could pollute object prototypes are never taken over from a file. */
@@ -146,6 +161,7 @@ export function startFresh() { setHealth({ load: '' }); store.update(() => {}); 
 /** Replace everything with the data of a backup file and write it at once (a quick reload must not lose it). */
 export function replaceAll(d: Data) {
   data = merge(d);
+  setHealth({ load: '' });   // a loaded backup is valid data: writing is allowed again
   try { localStorage.removeItem('vokabel-run'); } catch { /* no storage */ }
   store.update(() => {});
   flush(true);
@@ -154,7 +170,7 @@ export async function initStore() {
   let d: Data | undefined;
   try { d = await kvLoad<Data>('data'); } catch { setHealth({ load: 'io' }); return; }   // never write over data we could not read
   if (d !== undefined) {
-    d = migrate(d) as Data;
+    d = repair(migrate(d)) as Data;
     if (!validData(d)) { void kvSet('data-corrupt', d); setHealth({ load: 'invalid' }); return; }   // keep a copy, never overwrite
     data = merge(d);
   }

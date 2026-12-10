@@ -3,6 +3,13 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.32', date: '2026-12-10', title: 'Feinschliff nach dem Test', items: [
+    'Hören bringt ein Wort nur bis Stufe 3. Ab Stufe 3 gibt es deshalb keine Hörfragen mehr, die Wörter kommen nicht mehr zu oft zurück.',
+    'Kleine Schäden in den gespeicherten Daten oder in einer Sicherung werden repariert, statt alles zu sperren. Eine geladene Sicherung wird auch dann gespeichert, wenn vorher ein Ladefehler da war.',
+    'Zeigst du bei einem neuen Wort die Übersetzung und lädst die Seite neu, bleibt sie sichtbar. „Kannte ich schon“ ist dann weg.',
+    'Mit „Leichter lesen“: Die Willkommensfrage kann vorgelesen werden, Multiple Choice fragt nicht mehr nach der fremden Schreibweise, und im ruhigen Modus fehlen „Tage in Folge“ und die Minuten für morgen.',
+    'Hinweise mit Knopf bleiben mindestens 8 Sekunden. Auf der Ergebnisseite liest der Screenreader die Überschrift. Der Schalter „aus“ ist besser zu sehen. Die einfache Ansicht bietet auch weitere neue Wörter an.'
+  ] },
   { v: '0.3.31', date: '2026-12-10', title: 'Spiele aufgeräumt', items: [
     'Luftballons: Auf schmalen Handys sind die Wörter kleiner und überlappen sich nicht mehr. Dasselbe Wort steht nie zweimal gleichzeitig auf dem Bildschirm.',
     'Buchstabensalat: Gibt es keine passenden Wörter, steht nur noch der Hinweis da, ohne „Wort 1 / 0“.'

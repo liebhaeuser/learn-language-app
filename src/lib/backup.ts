@@ -1,5 +1,5 @@
 /* Backup file: all app data (books, words, progress, settings) as one JSON file; recordings are not included. */
-import { replaceAll, store, today, validData } from '../state';
+import { repair, replaceAll, store, today, validData } from '../state';
 
 const APP = 'vokabeltraining';
 
@@ -19,7 +19,8 @@ export async function readBackup(file: File) {
   let j: unknown;
   try { j = JSON.parse(await file.text()); } catch { throw new Error('Die Datei ist keine Sicherung (kein gültiges JSON).'); }
   const o = j as { app?: string; data?: unknown };
-  if (!o || o.app !== APP || !validData(o.data)) throw new Error('Das ist keine Sicherung dieser App.');
-  return o.data;
+  const fixed = o && o.app === APP ? repair(o.data) : null;
+  if (!fixed || !validData(fixed)) throw new Error('Das ist keine Sicherung dieser App.');
+  return fixed;
 }
 export { replaceAll };

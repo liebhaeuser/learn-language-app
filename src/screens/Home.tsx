@@ -30,8 +30,8 @@ export function Home() {
     return <>
       {books}
       <div className="kidtiles">
-        <button className="ktile blue" id="kid-learn" onClick={() => (nToday > 0 ? startToday() : startRun())}>
-          <b>Lernen</b><span>{nToday > 0 ? 'Heute dran: ' + nToday + (nToday === 1 ? ' Wort' : ' Wörter') + (calm ? '' : ', ca. ' + mins + ' Min.') : 'Heute ist alles wiederholt. Üben geht trotzdem.'}</span></button>
+        <button className="ktile blue" id="kid-learn" onClick={() => (nToday > 0 ? startToday() : moreNew(b).length ? startMoreNew() : startRun())}>
+          <b>Lernen</b><span>{nToday > 0 ? 'Heute dran: ' + nToday + (nToday === 1 ? ' Wort' : ' Wörter') + (calm ? '' : ', ca. ' + mins + ' Min.') : moreNew(b).length ? 'Heute ist alles wiederholt. Ein paar neue Wörter?' : 'Heute ist alles wiederholt. Üben geht trotzdem.'}</span></button>
         <button className="ktile coral" id="kid-games" onClick={() => go('games')}>
           <b>Spielen</b><span>{un} von {SHOWN_GAMES.length} Spielen frei</span></button>
         <button className="ktile white" id="kid-path" onClick={() => go('path')}>
@@ -44,13 +44,13 @@ export function Home() {
   return <>
     {books}
     {lrs && d.settings.layout === undefined && <section className="card" id="simplehint">
-      <p style={{ margin: '0 0 8px' }}>Möchtest du eine einfachere Startseite mit drei großen Knöpfen?</p>
+      <p style={{ margin: '0 0 8px' }}>Möchtest du eine einfachere Startseite mit drei großen Knöpfen? <SpeakBtn t="Möchtest du eine einfachere Startseite mit drei großen Knöpfen?" l="de" /></p>
       <div className="acts"><button className="btn sm" id="simpleyes" onClick={() => store.update(dd => { dd.settings.layout = 'kid'; })}>Ja, einfacher</button>
         <button className="btn sm ghost" id="simpleno" onClick={() => store.update(dd => { dd.settings.layout = 'teen'; })}>Nein, so lassen</button></div></section>}
     {backupDue() && <section className="card bkremind" id="bkremind"><p style={{ margin: 0 }}>{d.backup ? 'Die letzte Sicherung ist schon eine Weile her.' : 'Du hast noch keine Sicherung.'} So geht nichts verloren, wenn das Handy kaputtgeht.</p>
       <button className="btn sm" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button></section>}
     {all.length > 0 && <section className="card today" id="today">
-      <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
+      <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && !calm && <span className="badge calm">{sd} Tage in Folge</span>}</div>
       {nToday > 0 ? <>
         <p className="note" style={{ margin: '4px 0 4px' }}>{[due.length ? due.length + (due.length === 1 ? ' Wort' : ' Wörter') + ' zum Wiederholen' : '', fresh.length ? fresh.length + ' neue' : ''].filter(Boolean).join(' und ')}.{calm ? '' : ' Das dauert ca. ' + Math.max(2, Math.ceil(nToday * 0.4)) + ' Min.'}</p>
         <p className="note small" style={{ margin: '0 0 10px' }}>Neue Wörter schaust du dir erst an. Die anderen kennst du schon, sie werden wiederholt, damit du sie nicht vergisst.</p>
@@ -61,7 +61,7 @@ export function Home() {
         </div>}
         <button className="btn" id="todaybtn" onClick={startToday}>Los – {nToday} {nToday === 1 ? 'Wort' : 'Wörter'}</button>
       </> : <p className="note" style={{ margin: '4px 0 10px' }}>Für heute ist alles wiederholt. Gut gemacht!{nd ? ' Die nächsten Wörter sind ' + (nd === addDays(today(), 1) ? 'morgen' : 'am ' + nd.split('-').reverse().slice(0, 2).join('.') + '.') + ' dran.' : ''}</p>}
-      {nToday === 0 && moreNew(b).length > 0 && <button className="btn ghost" id="morenew" style={{ marginBottom: 10 }} onClick={startMoreNew}>{moreNew(b).length} weitere neue Wörter üben</button>}
+      {nToday === 0 && moreNew(b).length > 0 && <button className="btn ghost" id="morenew" style={{ marginBottom: 10 }} onClick={startMoreNew}>{moreNew(b).length === 1 ? 'Ein weiteres neues Wort üben' : moreNew(b).length + ' weitere neue Wörter üben'}</button>}
       <div className="goal" role="img" aria-label={lrs ? 'Heute geübt: ' + gd + ' Wörter' : 'Tagesziel: ' + Math.min(gd, goal) + ' von ' + goal + ' Wörtern'}>
         {!lrs && <div className="bar"><i style={{ width: (met ? 100 : Math.min(100, gd / goal * 100)) + '%' }} /></div>}
         <small>{lrs ? 'Heute geübt: ' + gd + (gd === 1 ? ' Wort' : ' Wörter') : met ? 'Tagesziel geschafft!' : 'Tagesziel: ' + gd + ' von ' + goal + ' Wörtern'}</small>
@@ -128,7 +128,7 @@ function Welcome() {
     </div>
   </section>;
   return <section className="card welcome">
-    <h2>Fällt dir Lesen oder Schreiben manchmal schwer?</h2>
+    <h2>Fällt dir Lesen oder Schreiben manchmal schwer? <SpeakBtn t="Fällt dir Lesen oder Schreiben manchmal schwer?" l="de" /></h2>
     <p className="note">Dann liest die App mehr vor. Es gibt keine Uhr und keine Prozent. Die Buchstaben haben mehr Abstand. Das kannst du später ändern.</p>
     <div className="acts">
       <button className="btn" onClick={() => store.update(dd => { dd.settings.lrs = { ...dd.settings.lrs, on: true, readAll: true, hideTimer: true, readable: true, noPercent: true }; dd.onboarded = true; })}>Ja, manchmal</button>
