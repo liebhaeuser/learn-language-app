@@ -45,6 +45,11 @@ export function Settings() {
   return <>
     <h2>Einstellungen</h2>
     <section className="card">
+      <h3>Ansicht</h3>
+      <p className="note" style={{ marginTop: 6 }}>Einfach: Der Start besteht aus drei großen Kacheln. Kompakt: Heute dran, Pfad, Spiele, Vokabeln und Mehr.</p>
+      <div className="chips" role="group" aria-label="Ansicht">{([['kid', 'Einfach'], ['teen', 'Kompakt']] as const).map(([v, t]) => <button key={v} className="chip" id={'layout-' + v} aria-pressed={(d.settings.layout || 'teen') === v} onClick={() => store.update(dd => { dd.settings.layout = v; })}>{t}</button>)}</div>
+    </section>
+    <section className="card">
       <h3>Vorlesen</h3>
       <div className="setts">
         <label><input type="checkbox" role="switch" checked={d.settings.auto} onChange={e => store.update(dd => { dd.settings.auto = e.target.checked; })} /> automatisch vorlesen</label>

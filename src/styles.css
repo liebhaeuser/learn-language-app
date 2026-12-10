@@ -316,3 +316,32 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .curch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
 .curch label{display:block;width:100%}
 .curch select{display:block;width:100%;margin-top:6px;min-height:48px;padding:0 12px;border:0;border-radius:16px;background:var(--paper2);color:var(--ink);font:inherit;box-shadow:inset 0 0 0 1px var(--line)}
+
+/* tab bar with five tabs: a bit tighter */
+.tabs button{min-width:0}
+.tabs button[data-tab=words],.tabs button[data-tab=more],.tabs button[data-tab=games],.tabs button[data-tab=path]{font-size:11.5px}
+/* simple layout: three big tiles */
+.kidtiles{display:grid;gap:12px;margin:8px 0 14px}
+.ktile{border:0;border-radius:28px;padding:22px;min-height:132px;text-align:left;display:grid;align-content:center;gap:6px;cursor:pointer;color:#fff;font:inherit}
+.ktile b{font-family:Outfit,Inter,sans-serif;font-size:28px;line-height:1.1}
+.ktile span{font-size:15px;line-height:1.35;opacity:.95}
+.ktile.blue{background:var(--fill)}.ktile.coral{background:#e8553a}.ktile.white{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.kidfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mut)}
+.kidfoot .linkbtn{min-height:44px}
+/* "Mehr" page */
+.morel{display:grid;gap:10px;margin-bottom:14px}
+.morerow{display:flex;align-items:center;gap:14px;text-align:left;border:0;cursor:pointer;min-height:64px;font:inherit;color:var(--ink)}
+.morerow b{display:block}.morerow small{display:block;color:var(--mut);font-size:13px}
+.morerow .mi{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--soft);color:var(--blue);flex:none}
+.morerow .mi svg{width:24px;height:24px}
+/* learning path */
+.pathl{list-style:none;margin:8px 0 14px;padding:0;display:grid;gap:10px}
+.pnode{display:flex;align-items:center;gap:14px}
+.pnode.r{padding-left:44px}
+.pnode b{display:block}.pnode small{display:block;color:var(--mut);font-size:13px}
+.pdot{width:60px;height:60px;border-radius:50%;border:0;background:#e3e6f6;color:var(--mut);font:700 20px Outfit,Inter,sans-serif;cursor:pointer;flex:none;box-shadow:0 3px 0 rgba(0,0,0,.1)}
+.pdot.done{background:#2a9d8f;color:#fff}.pdot.cur{background:var(--fill);color:#fff;outline:3px solid #fff;box-shadow:0 0 0 3px var(--fill)}
+.pathgo{position:sticky;bottom:84px;padding-top:6px}.pathgo .btn{width:100%}
+/* Heute dran stands out on the compact start page */
+#today{box-shadow:inset 0 0 0 2px var(--fill),var(--sh2)}
+#todaybtn{min-height:56px;font-size:18px}

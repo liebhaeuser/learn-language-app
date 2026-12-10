@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addDays, book, doneToday, SHOWN_GAMES, goalMet, goalOf, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
+import { addDays, book, doneToday, SHOWN_GAMES, goalMet, goalOf, chapterMastered, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav } from '../ui';
 import { CHANGELOG, VERSION } from '../changelog';
 import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
@@ -19,11 +19,29 @@ export function Home() {
   const un = SHOWN_GAMES.filter(unlocked).length;
   const noV = wsKnown() && !hasVoice(b.lang);
   if (!d.onboarded) return <Welcome />;
+  const books = <div className="books" role="group" aria-label="Buch wählen">{d.books.map(x =>
+    <button key={x.id} className="seg" aria-pressed={x.id === b.id} onClick={() => store.update(dd => { dd.bookId = x.id; })}>
+      <span>{x.title}</span><small>{LANGN[x.lang]}</small></button>)}
+    <button className="seg more" onClick={() => go('books')} aria-label="Bücher verwalten"><I.Books /><small>{d.books.length > 2 ? 'Alle' : 'Bücher'}</small></button></div>;
+  if (d.settings.layout === 'kid') {
+    // simple layout: three big tiles, no menus
+    const mastered = b.chapters.filter(chapterMastered).length, mins = Math.max(2, Math.ceil(nToday * 0.4));
+    return <>
+      {books}
+      <div className="kidtiles">
+        <button className="ktile blue" id="kid-learn" onClick={() => (nToday > 0 ? startToday() : startRun())}>
+          <b>Lernen</b><span>{nToday > 0 ? 'Heute dran: ' + nToday + (nToday === 1 ? ' Wort' : ' Wörter') + ', ca. ' + mins + ' Min.' : 'Heute ist alles wiederholt. Üben geht trotzdem.'}</span></button>
+        <button className="ktile coral" id="kid-games" onClick={() => go('games')}>
+          <b>Spielen</b><span>{un} von {SHOWN_GAMES.length} Spielen frei</span></button>
+        <button className="ktile white" id="kid-path" onClick={() => go('path')}>
+          <b>Mein Weg</b><span>{mastered === 0 ? 'Kapitel für Kapitel zum Ziel' : mastered + (mastered === 1 ? ' Kapitel gemeistert' : ' Kapitel gemeistert')}</span></button>
+      </div>
+      <div className="kidfoot"><button className="linkbtn" id="kid-parents" onClick={() => go('more')}>Für Eltern</button>
+        <small>{lrs ? 'Diese Woche: ' + weekDays() + (weekDays() === 1 ? ' Tag' : ' Tage') + ' geübt' : 'Diese Woche: ' + Math.min(weekDays(), WEEK_GOAL) + ' von ' + WEEK_GOAL + ' Tagen'}</small></div>
+    </>;
+  }
   return <>
-    <div className="books" role="group" aria-label="Buch wählen">{d.books.map(x =>
-      <button key={x.id} className="seg" aria-pressed={x.id === b.id} onClick={() => store.update(dd => { dd.bookId = x.id; })}>
-        <span>{x.title}</span><small>{LANGN[x.lang]}</small></button>)}
-      <button className="seg more" onClick={() => go('books')} aria-label="Bücher verwalten"><I.Books /><small>{d.books.length > 2 ? 'Alle' : 'Bücher'}</small></button></div>
+    {books}
     {all.length > 0 && <section className="card today" id="today">
       <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
       {nToday > 0 ? <>

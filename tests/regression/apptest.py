@@ -85,7 +85,7 @@ async def main():
         if await pg.locator('#nx').count() and await pg.locator('#q').count(): await pg.click('#nx')
       ok('Wiederholung geschafft', 'Wiederholung geschafft' in await pg.inner_text('main'))
     # setup persistence
-    await pg.click('.tabs [data-tab=setup]'); await pg.click('.chip:has-text("2 Min.")'); await pg.click('.chip.mode:has-text("Multiple Choice")')
+    await pg.click('.tabs [data-tab=more]'); await pg.click('#more-setup'); await pg.click('.chip:has-text("2 Min.")'); await pg.click('.chip.mode:has-text("Multiple Choice")')
     await pg.clock.run_for(1000); await pg.wait_for_timeout(200); await pg.reload(); await pg.wait_for_timeout(600); await pg.click('.tabs [data-tab=home]')
     ok('Einstellungen gemerkt (IndexedDB)', '2 Min. · Multiple Choice' in await pg.inner_text('.hero'), await pg.inner_text('.hero .sub'))
     # words: add/delete/undo, chapter

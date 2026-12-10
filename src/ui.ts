@@ -52,7 +52,7 @@ export function addGamePoints(n: number): number {
 }
 
 /* ---------- Navigation mit Browser-Verlauf ---------- */
-export type View = 'home' | 'setup' | 'games' | 'words' | 'run' | 'result' | 'scan' | 'settings' | 'game' | 'books' | 'news';
+export type View = 'home' | 'setup' | 'games' | 'words' | 'run' | 'result' | 'scan' | 'settings' | 'game' | 'books' | 'news' | 'more' | 'path';
 export const NAV: View[] = ['home', 'setup', 'games', 'words', 'settings'];
 /** Ansichten, die nach dem Neuladen wiederhergestellt werden dürfen. */
 const RESTORE: View[] = [...NAV, 'books', 'news'];

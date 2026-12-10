@@ -1,0 +1,40 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rt import *
+import asyncio
+exec(open(os.path.join(HERE, "phase2b.py")).read().split('\nasync def main(')[0])
+# Two layouts: compact (default: Heute, Pfad, Spiele, Vokabeln, Mehr) and simple (three tiles), plus the learning path.
+async def m():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(**LAUNCH)
+        ctx, pg, errs = await newpage(b, lrs=False)
+        tabs = await pg.locator('.tabs button').all_inner_texts()
+        ok('L1 kompakt: fünf Tabs mit Vokabeln', [t.strip() for t in tabs] == ['Heute', 'Pfad', 'Spiele', 'Vokabeln', 'Mehr'], tabs)
+        await pg.click('.tabs [data-tab=more]'); await pg.wait_for_timeout(300)
+        ok('L2 Mehr: Frei üben, Vokabeln, Scannen, Bücher, Einstellungen', await pg.locator('.morerow').count() == 5)
+        await pg.click('#more-settings'); await pg.wait_for_timeout(300)
+        ok('L3 Mehr bleibt im Tab markiert (Einstellungen)', await pg.locator('.tabs [data-tab=more][aria-current=page]').count() == 1)
+        await pg.click('.tabs [data-tab=path]'); await pg.wait_for_timeout(300)
+        ok('L4 Pfad zeigt Kapitel', await pg.locator('.pnode').count() >= 1 and await pg.locator('#pathgo').count() == 1, (await pg.inner_text('main'))[:80].replace('\n', ' | '))
+        n = await pg.locator('.pnode').count()
+        if n > 1:
+            await pg.locator('.pnode .pdot').nth(1).click(); await pg.wait_for_timeout(200)
+            ok('L5 Kapitel antippen = aktuelles Kapitel', await pg.locator('.pnode .pdot.cur').count() == 1)
+        await pg.click('#pathgo'); await pg.wait_for_timeout(400)
+        ok('L6 Kapitel üben startet eine Einheit', await pg.locator('#q').count() == 1)
+        await pg.evaluate("location.hash='settings'"); await pg.wait_for_timeout(400)
+        if await pg.locator('.modal').count(): await pg.click('.modal button:has-text("Beenden")'); await pg.wait_for_timeout(300)
+        await pg.goto(BASE + '#settings'); await pg.wait_for_timeout(500)
+        await pg.click('#layout-kid'); await pg.wait_for_timeout(300)
+        await pg.goto(BASE + '#home'); await pg.wait_for_timeout(500)
+        ok('L7 einfach: drei Kacheln', await pg.locator('.ktile').count() == 3 and await pg.locator('#todaybtn').count() == 0)
+        tabs = [t.strip() for t in await pg.locator('.tabs button').all_inner_texts()]
+        ok('L8 einfach: drei Tabs, kein Zahnrad', tabs == ['Start', 'Spiele', 'Mein Weg'] and await pg.locator('.gear').count() == 0, tabs)
+        await pg.click('#kid-parents'); await pg.wait_for_timeout(300)
+        ok('L9 Für Eltern öffnet die Mehr-Seite', await pg.locator('.morerow').count() == 5 and 'Für Eltern' in await pg.inner_text('h2'))
+        await pg.click('#more-settings'); await pg.wait_for_timeout(300)
+        await pg.click('#layout-teen'); await pg.wait_for_timeout(300)
+        await pg.goto(BASE + '#home'); await pg.wait_for_timeout(500)
+        ok('L10 zurück auf kompakt', await pg.locator('#todaybtn').count() == 1 and await pg.locator('.ktile').count() == 0)
+        ok('Z keine JS-Fehler', not errs, errs[:2])
+        await b.close()
+    print('\n'.join(res))
+asyncio.run(m())

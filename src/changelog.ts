@@ -3,6 +3,12 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.26', date: '2026-12-10', title: 'Zwei Ansichten und der Lernpfad', items: [
+    'Neu: „Mein Weg“. Die Kapitel des Buchs stehen als Stationen auf einem Pfad. Tippe ein Kapitel an, dann kommen die neuen Wörter von dort, und mit einem Knopf übst du es gleich. Fertige Kapitel haben „Gemeistert“.',
+    'Ansicht Kompakt (Standard): unten Heute, Pfad, Spiele, Vokabeln und Mehr. Unter „Mehr“ findest du Frei üben, Scannen, Bücher und Einstellungen.',
+    'Ansicht Einfach: Der Start besteht aus drei großen Kacheln (Lernen, Spielen, Mein Weg). Alles andere liegt unter „Für Eltern“. Umschalten kannst du unter Einstellungen → Ansicht.',
+    '„Heute dran“ ist auf der Startseite hervorgehoben.'
+  ] },
   { v: '0.3.25', date: '2026-12-10', title: 'Sicherung für deine Daten', items: [
     'Einstellungen: Mit „Sicherung speichern“ legst du alle Bücher, Vokabeln, Punkte und Einstellungen in einer Datei ab. Mit „Sicherung laden“ holst du sie auf diesem oder einem neuen Gerät zurück. Aufnahmen sind nicht enthalten.',
     'Die App bittet den Browser, deine Daten nicht automatisch zu löschen. In den Einstellungen steht, ob das geklappt hat und wann die letzte Sicherung war.',

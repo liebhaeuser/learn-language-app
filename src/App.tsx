@@ -12,8 +12,15 @@ import { Games, GameScreen } from './screens/Games';
 import { Settings } from './screens/Settings';
 import { Books } from './screens/Books';
 import { News } from './screens/News';
+import { More } from './screens/More';
+import { Path } from './screens/Path';
 
-const TABS: [View, string, () => JSX.Element][] = [['home', 'Start', I.Home], ['setup', 'Lernen', I.Learn], ['games', 'Spiele', I.Trophy], ['words', 'Vokabeln', I.List]];
+type Tab = [View, string, () => JSX.Element];
+/** Compact layout (older learners): today, path, games, words, more. Simple layout (children): start, games, my way. */
+const TABS_TEEN: Tab[] = [['home', 'Heute', I.Home], ['path', 'Pfad', I.Path], ['games', 'Spiele', I.Trophy], ['words', 'Vokabeln', I.List], ['more', 'Mehr', I.More]];
+const TABS_KID: Tab[] = [['home', 'Start', I.Home], ['games', 'Spiele', I.Trophy], ['path', 'Mein Weg', I.Path]];
+/** Screens that belong to the "Mehr" tab. */
+const MORE_VIEWS: View[] = ['setup', 'scan', 'settings', 'books', 'news', 'more'];
 
 export function App() {
   const d = useData();
@@ -39,6 +46,7 @@ export function App() {
     return () => clearTimeout(tm);
   }, [plus]);
 
+  const kid = d.settings.layout === 'kid', tabs = kid ? TABS_KID : TABS_TEEN;
   let screen: JSX.Element;
   switch (view) {
     case 'setup': screen = <Setup />; break;
@@ -51,6 +59,8 @@ export function App() {
     case 'settings': screen = <Settings />; break;
     case 'books': screen = <Books />; break;
     case 'news': screen = <News />; break;
+    case 'more': screen = <More />; break;
+    case 'path': screen = <Path />; break;
     default: screen = <Home />;
   }
   return <>
@@ -59,7 +69,7 @@ export function App() {
       <div className="topr">
         <div className="pts" id="pts"><I.Star /><b id="ptsN">{d.points}</b><span className="sr"> Punkte</span>
           {plusList.map(p => <span key={p.id} className="plus">+{p.n}</span>)}</div>
-        <button className="gear" aria-label="Einstellungen" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><I.Gear /></button>
+        {!kid && <button className="gear" aria-label="Einstellungen" aria-current={view === 'settings' ? 'page' : undefined} onClick={() => go('settings')}><I.Gear /></button>}
       </div>
     </div></header>
     <main id="main" className="wrap">{screen}</main>
@@ -72,7 +82,7 @@ export function App() {
           : <><button className={'btn' + (a.danger ? ' red' : '')} autoFocus={!a.danger} onClick={() => { askSig.set(null); a.fn(); }}>{a.yes}</button><button className="btn ghost" autoFocus={a.danger} onClick={() => askSig.set(null)}>{a.no}</button></>}</div>
       </div></div>}
     <nav className="tabs" aria-label="Hauptmenü">
-      {TABS.map(([v, label, Ico]) => <button key={v} data-tab={v} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}><Ico />{label}</button>)}
+      {tabs.map(([v, label, Ico]) => <button key={v} data-tab={v} aria-current={view === v || (v === 'more' && MORE_VIEWS.includes(view)) ? 'page' : undefined} onClick={() => go(v)}><Ico />{label}</button>)}
     </nav>
   </>;
 }

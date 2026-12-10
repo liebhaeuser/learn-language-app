@@ -22,7 +22,7 @@ export interface Lrs {
   hideTimer: boolean; readAll: boolean; readable: boolean; noPercent: boolean;
 }
 export const LRS_OFF: Lrs = { on: false, lenient: false, meaning: false, kidMayGrade: false, hideTimer: false, readAll: false, readable: false, noPercent: false };
-export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>>; lrs: Lrs; /** daily goal in words (default 10) */ goal?: number;
+export interface Settings { auto: boolean; slow: boolean; piper: boolean; voices: Partial<Record<SpeakLang, string>>; lrs: Lrs; /** layout: 'kid' = three big tiles, 'teen' (default) = compact start page with five tabs */ layout?: 'kid' | 'teen'; /** daily goal in words (default 10) */ goal?: number;
   /** read the solution aloud after an answer; unset = derived from auto / LRS readAll (see sayMode in Run.tsx) */ sayAnswer?: SayAnswer }
 export type SayAnswer = 'always' | 'wrong' | 'off';
 export interface Data {
@@ -91,6 +91,8 @@ export const GAMES: GameMeta[] = [
   { id: 'maze', n: 'Kugel-Labyrinth', need: 1600, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
 ];
 /** Games shown in the app (lists, unlock messages, counts). */
+/** Chapter state for the learning path: mastered = at least 5 words and 80 % sure. */
+export const chapterMastered = (c: Chapter) => c.items.filter(i => !i.optional).length >= 5 && prog(c.items) >= 80;
 export const SHOWN_GAMES = GAMES.filter(g => !g.hidden);
 
 function fresh(): Data {
