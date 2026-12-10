@@ -71,6 +71,8 @@ async def main():
       if has:
         await pg.click('#ovr'); await pg.wait_for_timeout(200)
         ok('Ich hatte recht → ohne Punkte, Hinweis', int(await pg.inner_text('#ptsN'))==pts0 and 'ohne Punkte' in await pg.inner_text('#fb'))
+    else:
+      await pg.fill('#ti','x'); await pg.click('.tf button'); await pg.wait_for_timeout(200)   # keep the flow: answer so that #nx exists
     await pg.click('#nx'); await pg.wait_for_timeout(200)
     await pg.click('.runtop button:has-text("Beenden")'); await pg.wait_for_timeout(200)
     ok('Beenden fragt nach', await pg.locator('.modal').count()==1)
