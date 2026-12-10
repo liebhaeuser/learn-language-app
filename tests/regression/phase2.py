@@ -146,6 +146,7 @@ async def main():
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
         # a new word answered wrongly is no mistake, so first get to a word that is being repeated
         for _ in range(10):
+            await skip_intro(pg); await pg.wait_for_timeout(100)   # the intro card itself is not marked as new
             if not await pg.locator('#q[data-neu]').count(): break
             await solve(pg); await pg.wait_for_timeout(120)
             if await pg.locator('#nx').count(): await pg.click('#nx')
