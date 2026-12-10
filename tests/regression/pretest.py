@@ -13,10 +13,11 @@ async def m():
         await pg.click('#introNext'); await pg.wait_for_timeout(300)
         ok('P3 danach Frage zum neuen Wort', await pg.locator('#q[data-neu]').count() == 1 and await pg.locator('#q.intro').count() == 0)
         # next new word: pre-test without looking
-        await pg.click('#q .opt >> nth=0'); await pg.wait_for_timeout(2200)
-        for _ in range(3):
+        await pg.click('#q .opt >> nth=0'); await pg.wait_for_timeout(400)
+        for _ in range(8):   # a wrong answer waits for "Weiter", a right one moves on by itself
             if await pg.locator('#introQuick').count(): break
-            if await pg.locator('#introShow').count() == 0: await pg.wait_for_timeout(500)
+            if await pg.locator('#nx').count(): await pg.click('#nx')
+            await pg.wait_for_timeout(600)
         if await pg.locator('#introQuick').count():
             await pg.click('#introQuick'); await pg.wait_for_timeout(400)
             ok('P4 "Kannte ich schon": Tippfrage nach dem deutschen Wort', await pg.locator('#q #ti').count() == 1 and await pg.locator('#q[data-neu]').count() == 1)

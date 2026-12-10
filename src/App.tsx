@@ -47,8 +47,9 @@ export function App() {
   }, [view]);
   // dialog: remember the focused element and give the focus back when it closes
   const lastFocus = useRef<HTMLElement | null>(null);
+  if (a && !lastFocus.current) lastFocus.current = document.activeElement as HTMLElement | null;   // read while the opener still has the focus (the dialog's autoFocus comes later)
   useEffect(() => {
-    if (a) { lastFocus.current = document.activeElement as HTMLElement | null; return; }
+    if (a) return;
     const el = lastFocus.current; lastFocus.current = null;
     if (el && document.contains(el) && el !== document.body) el.focus({ preventScroll: true });
   }, [a]);

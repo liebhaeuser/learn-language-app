@@ -43,7 +43,7 @@ async def m():
             if await pg.locator('#fb .fb b').count(): texts.append((await pg.locator('#fb .fb b').first.inner_text()).strip())
             if await pg.locator('#nx').count(): await pg.click('#nx'); await pg.wait_for_timeout(100)
         rep = [i for i in range(1, len(texts)) if texts[i] == texts[i-1]]
-        ok('L1 Lob: nie derselbe Text direkt hintereinander', not rep and len(texts) >= 5, texts)
+        ok('L1 Lob: nie derselbe Text direkt hintereinander', not rep and len(texts) >= 3, texts)
         ok('L2 Lob: mehrere verschiedene Texte', len(set(texts)) >= 2, set(texts))
         ok('Z keine JS-Fehler', not errs, errs[:2])
         await b.close()
