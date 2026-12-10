@@ -314,5 +314,5 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 .chh b{min-width:0;overflow-wrap:anywhere}.chh span{flex:none}
 
 .curch{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
-.curch label{font-size:.9rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.curch select{max-width:100%;min-height:44px;font:inherit}
+.curch label{display:block;width:100%}
+.curch select{display:block;width:100%;margin-top:6px;min-height:48px;padding:0 12px;border:0;border-radius:16px;background:var(--paper2);color:var(--ink);font:inherit;box-shadow:inset 0 0 0 1px var(--line)}
