@@ -22,15 +22,17 @@ export function runBalloons(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   function spawn() {
     let it: Item;
     const tOn = balloons.some(b => b.it === target && b.g.position.y < st.vh / 2 - 1);
-    if (!tOn && (since >= 2 || Math.random() < 0.4)) { it = target; since = 0; } else { do { it = words[rnd(words.length)]; } while (it === target); since++; }
+    if (!tOn && (since >= 2 || Math.random() < 0.4)) { it = target; since = 0; } else { let k = 0; do { it = words[rnd(words.length)]; } while ((it === target || balloons.some(b => b.it === it)) && k++ < 20); since++; }   // no word twice on the screen
     const g = new T.Group(), mat = new T.MeshStandardMaterial({ color: COLS[rnd(COLS.length)], roughness: 0.35, metalness: 0.05 });
     const m = new T.Mesh(geo, mat); m.scale.set(1, 1.15, 1); g.add(m);
     const k = new T.Mesh(knot, mat); k.position.y = -1.02; k.rotation.x = Math.PI; g.add(k);
     g.add(new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0, -1.1, 0), new T.Vector3(0.12, -1.7, 0), new T.Vector3(-0.05, -2.4, 0)]), new T.LineBasicMaterial({ color: 0x667099 })));
     const lb = new T.Sprite(new T.SpriteMaterial({ map: textTexture(T, it.term, { bg: 'rgba(255,255,255,.95)' }), depthTest: false }));
-    lb.scale.set(2.7, 0.675, 1); lb.renderOrder = 2; lb.position.set(0, 0, 0.95); g.add(lb);
+    // narrow (portrait) screens have narrow lanes: shrink the label so neighbouring labels do not overlap
+    const nL = Math.max(3, Math.floor((st.vw - 1) / 2.3)), lw = Math.max(1.7, Math.min(2.7, (st.vw - 2.6) / nL * 1.25));
+    lb.scale.set(lw, lw / 4, 1); lb.renderOrder = 2; lb.position.set(0, 0, 0.95); g.add(lb);
     const n = Math.max(3, Math.floor((st.vw - 1) / 2.3)); let lane = 0, tries = 0;
-    do { lane = rnd(n); } while (recent.includes(lane) && tries++ < 20);
+    do { lane = rnd(n); } while (recent.some(r => Math.abs(r - lane) < 2) && tries++ < 20);   // not next to a recent lane either
     recent.push(lane); if (recent.length > Math.min(2, n - 1)) recent.shift();
     g.position.set(-st.vw / 2 + 1.3 + (lane + 0.5) * ((st.vw - 2.6) / n) + (Math.random() - 0.5) * 0.4, -st.vh / 2 - 1.6, 0);
     const b: B = { g, it, m, lb, sp: (1.1 + Math.random() * 0.5 + score * 0.05 * SPEEDUP) * PACE, ph: Math.random() * 6 };

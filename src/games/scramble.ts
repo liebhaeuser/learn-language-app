@@ -28,7 +28,7 @@ export function runScramble(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
   let cubes: Cube[] = [], slots: import('three').Mesh[] = [], word = '', round = -1, mist = 0, busy = false, done = false, raf = 0, last = performance.now();
   let pts = 0, solved = 0;
   const log: { a: string; b: string; say: string }[] = [];
-  ctx.hud.innerHTML = '<div>Auf ' + (ctx.lang === 'fr' ? 'Französisch' : 'Englisch') + ': <b class="sW"></b><small class="sH" style="display:block;font-weight:500;color:#5b6290"></small></div><div>Wort <span class="sR">1</span> / ' + rounds.length + '</div>';
+  ctx.hud.innerHTML = '<div>Auf ' + (ctx.lang === 'fr' ? 'Französisch' : 'Englisch') + ': <b class="sW"></b><small class="sH" style="display:block;font-weight:500;color:#5b6290"></small></div>' + (rounds.length ? '<div>Wort <span class="sR">1</span> / ' + rounds.length + '</div>' : '');
   const $ = (s: string) => ctx.hud.querySelector(s) as HTMLElement;
   const bar = document.createElement('div');
   bar.style.cssText = 'position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:10px;z-index:2';
@@ -128,7 +128,7 @@ export function runScramble(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     if (done) return; done = true;
     ctx.finish({
       title: !rounds.length ? 'Keine passenden Wörter' : round >= rounds.length ? 'Alle Wörter geschafft!' : 'Spiel beendet', points: pts,
-      stats: [['Gelöst', solved + ' / ' + rounds.length], ['Punkte', '+' + pts]],
+      stats: rounds.length ? [['Gelöst', solved + ' / ' + rounds.length], ['Punkte', '+' + pts]] : [],
       text: !rounds.length ? 'Dieses Spiel braucht einzelne Wörter (3 bis 10 Buchstaben, ohne Leerzeichen). In diesem Buch gibt es fast nur Wendungen und Sätze. Probier ein anderes Spiel.' : '5 Punkte für jedes Wort ohne Fehlversuch, 2 Punkte mit Fehlversuchen, keine Punkte bei angezeigter Lösung.',
       list: log
     });

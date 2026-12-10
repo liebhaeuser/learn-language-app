@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.31', date: '2026-12-10', title: 'Spiele aufgeräumt', items: [
+    'Luftballons: Auf schmalen Handys sind die Wörter kleiner und überlappen sich nicht mehr. Dasselbe Wort steht nie zweimal gleichzeitig auf dem Bildschirm.',
+    'Buchstabensalat: Gibt es keine passenden Wörter, steht nur noch der Hinweis da, ohne „Wort 1 / 0“.'
+  ] },
   { v: '0.3.30', date: '2026-12-10', title: 'Besser lesbar und bedienbar', items: [
     'Kräftigere Farben: grauer Text, grüne Haken, die Kachel „Spielen“ und der Lernpfad sind jetzt besser zu lesen.',
     'Kleine Knöpfe sind jetzt mindestens 44 Pixel hoch. Die Menüleiste folgt der Schriftgröße des Browsers.',
