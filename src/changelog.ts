@@ -3,6 +3,12 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.29', date: '2026-12-10', title: 'Ruhiger lernen', items: [
+    'Mit „Leichter lesen“ fragt die Startseite, ob du lieber drei große Knöpfe möchtest.',
+    'Im ruhigen Modus stehen keine Minuten und keine Punktezahlen mehr auf Startseite und Spieleseite. Statt „Zeit um!“ steht „Geschafft – gut gemacht!“.',
+    '„Fehler wiederholen“ hört auf: Jedes Wort kommt höchstens zweimal wieder.',
+    'Tippst du auf ein gesperrtes Spiel, geht „Lernen“ direkt zu „Heute dran“.'
+  ] },
   { v: '0.3.28', date: '2026-12-10', title: 'Besser merken', items: [
     'Neue Wörter: Die Übersetzung ist erst nach „Übersetzung zeigen“ zu sehen. „Kannte ich schon“ ist jetzt ein echter Test: Du tippst das Wort, ohne es vorher gesehen zu haben.',
     'In „Heute dran“ tippst du die Wörter jetzt immer auf Englisch oder Französisch. Auch bei Multiple Choice kommt manchmal die andere Richtung.',

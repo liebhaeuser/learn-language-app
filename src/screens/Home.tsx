@@ -31,7 +31,7 @@ export function Home() {
       {books}
       <div className="kidtiles">
         <button className="ktile blue" id="kid-learn" onClick={() => (nToday > 0 ? startToday() : startRun())}>
-          <b>Lernen</b><span>{nToday > 0 ? 'Heute dran: ' + nToday + (nToday === 1 ? ' Wort' : ' Wörter') + ', ca. ' + mins + ' Min.' : 'Heute ist alles wiederholt. Üben geht trotzdem.'}</span></button>
+          <b>Lernen</b><span>{nToday > 0 ? 'Heute dran: ' + nToday + (nToday === 1 ? ' Wort' : ' Wörter') + (calm ? '' : ', ca. ' + mins + ' Min.') : 'Heute ist alles wiederholt. Üben geht trotzdem.'}</span></button>
         <button className="ktile coral" id="kid-games" onClick={() => go('games')}>
           <b>Spielen</b><span>{un} von {SHOWN_GAMES.length} Spielen frei</span></button>
         <button className="ktile white" id="kid-path" onClick={() => go('path')}>
@@ -43,12 +43,16 @@ export function Home() {
   }
   return <>
     {books}
+    {lrs && d.settings.layout === undefined && <section className="card" id="simplehint">
+      <p style={{ margin: '0 0 8px' }}>Möchtest du eine einfachere Startseite mit drei großen Knöpfen?</p>
+      <div className="acts"><button className="btn sm" id="simpleyes" onClick={() => store.update(dd => { dd.settings.layout = 'kid'; })}>Ja, einfacher</button>
+        <button className="btn sm ghost" id="simpleno" onClick={() => store.update(dd => { dd.settings.layout = 'teen'; })}>Nein, so lassen</button></div></section>}
     {backupDue() && <section className="card bkremind" id="bkremind"><p style={{ margin: 0 }}>{d.backup ? 'Die letzte Sicherung ist schon eine Weile her.' : 'Du hast noch keine Sicherung.'} So geht nichts verloren, wenn das Handy kaputtgeht.</p>
       <button className="btn sm" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button></section>}
     {all.length > 0 && <section className="card today" id="today">
       <div className="hardh"><h3>Heute dran</h3>{sd >= 2 && <span className="badge calm">{sd} Tage in Folge</span>}</div>
       {nToday > 0 ? <>
-        <p className="note" style={{ margin: '4px 0 4px' }}>{[due.length ? due.length + (due.length === 1 ? ' Wort' : ' Wörter') + ' zum Wiederholen' : '', fresh.length ? fresh.length + ' neue' : ''].filter(Boolean).join(' und ')}. Das dauert ca. {Math.max(2, Math.ceil(nToday * 0.4))} Min.</p>
+        <p className="note" style={{ margin: '4px 0 4px' }}>{[due.length ? due.length + (due.length === 1 ? ' Wort' : ' Wörter') + ' zum Wiederholen' : '', fresh.length ? fresh.length + ' neue' : ''].filter(Boolean).join(' und ')}.{calm ? '' : ' Das dauert ca. ' + Math.max(2, Math.ceil(nToday * 0.4)) + ' Min.'}</p>
         <p className="note small" style={{ margin: '0 0 10px' }}>Neue Wörter schaust du dir erst an. Die anderen kennst du schon, sie werden wiederholt, damit du sie nicht vergisst.</p>
         {b.chapters.length > 1 && <div className="curch">
           <label>Neue Wörter aus <select id="curch" value={b.cur || ''} onChange={e => store.update(dd => { const x = dd.books.find(k => k.id === b.id); if (x) x.cur = e.target.value || undefined; })}>
@@ -125,7 +129,7 @@ function Welcome() {
   </section>;
   return <section className="card welcome">
     <h2>Fällt dir Lesen oder Schreiben manchmal schwer?</h2>
-    <p className="note">Dann liest die App mehr vor, zeigt keine Uhr und keine Prozent und macht etwas mehr Abstand zwischen den Buchstaben. Du kannst das in den Einstellungen jederzeit ändern.</p>
+    <p className="note">Dann liest die App mehr vor. Es gibt keine Uhr und keine Prozent. Die Buchstaben haben mehr Abstand. Das kannst du später ändern.</p>
     <div className="acts">
       <button className="btn" onClick={() => store.update(dd => { dd.settings.lrs = { ...dd.settings.lrs, on: true, readAll: true, hideTimer: true, readable: true, noPercent: true }; dd.onboarded = true; })}>Ja, manchmal</button>
       <button className="btn ghost" onClick={() => store.update(dd => { dd.onboarded = true; })}>Nein</button>

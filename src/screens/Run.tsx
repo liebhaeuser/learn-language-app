@@ -325,7 +325,11 @@ function answer(res: CheckResult) {
         // Heute dran: a missed word comes back after 3-5 other questions (at most twice), not only at the very end
         R.again = R.again || {}; const n = R.again[it.id] || 0;
         if (n < 2) { R.again[it.id] = n + 1; R.queue.splice(Math.min(R.queue.length, 3 + Math.floor(Math.random() * 3)), 0, it); R.qTotal++; }
-      } else { R.queue.push(it); R.qTotal++; }
+      } else {
+        // Fehler wiederholen: every missed word comes back at most twice, so the round always ends
+        R.again = R.again || {}; const n = R.again[it.id] || 0;
+        if (n < 2) { R.again[it.id] = n + 1; R.queue.push(it); R.qTotal++; }
+      }
     }
   }
   praiseTxt = praiseFor({ res, lrs: store.get().settings.lrs.on, streak: ok && res === 'ok' && q.mode !== 'flash' ? R.streak : 0, miss: it.miss || 0, level: levelBefore });
@@ -583,7 +587,7 @@ export function Result() {
   if (!RES) return null;
   const r = RES, pct = r.n ? Math.round(r.ok / r.n * 100) : 0, tmr = dueTomorrow(book());
   return <section className="card">
-    <h2>{r.kind === 'spell' ? 'Schreibweise geübt!' : r.kind === 'due' ? (r.done ? 'Heute dran – geschafft!' : 'Heute dran – beendet') : r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.done ? (r.limit ? 'Geschafft – gut gemacht!' : pct >= 60 ? 'Zeit um – gut gemacht!' : 'Zeit um!') : 'Einheit beendet'}</h2>
+    <h2>{r.kind === 'spell' ? 'Schreibweise geübt!' : r.kind === 'due' ? (r.done ? 'Heute dran – geschafft!' : 'Heute dran – beendet') : r.review ? (r.done ? 'Wiederholung geschafft!' : 'Wiederholung beendet') : r.done ? (r.limit ? 'Geschafft – gut gemacht!' : pct >= 60 ? 'Zeit um – gut gemacht!' : lrsOn('hideTimer') ? 'Geschafft – gut gemacht!' : 'Zeit um!') : 'Einheit beendet'}</h2>
     {r.kind === 'spell' ? <div className="stats"><div><b>{Math.max(0, r.n - r.wrong.length)}</b><span>richtig geschrieben</span></div><div><b>{r.wrong.length}</b><span>üben wir nochmal</span></div></div>
       : lrsOn('noPercent')
       ? <div className="stats"><div><b>{Math.max(0, r.n - r.wrong.length)}</b><span>gewusst</span></div><div><b>{r.wrong.length}</b><span>üben wir noch</span></div><div><b>+{r.pts}</b><span>Punkte</span></div></div>

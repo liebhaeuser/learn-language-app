@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { book, GAME_PTS_PER_DAY, GAMES, SHOWN_GAMES, gameWords, lrsOn, store, unlocked, useData, type GameMeta, type SpeakLang } from '../state';
+import { book, GAME_PTS_PER_DAY, GAMES, SHOWN_GAMES, gameWords, lrsOn, store, unlocked, todayList, useData, type GameMeta, type SpeakLang } from '../state';
 import { addGamePoints, gamePtsToday, isParent, nav, parentGate, setGuard, toast } from '../ui';
 import { speak } from '../lib/speech';
-import { SpeakBtn } from './Run';
+import { SpeakBtn, startRun, startToday } from './Run';
 import * as I from '../icons';
 import type { GameApi, GameCtx, Summary, T3 } from '../games/kit';
 import { fitsGame, gameItems, gameLabel, gameTr } from '../lib/gameText';
@@ -28,11 +28,11 @@ export function Games() {
     <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen. Aus Spielen zählen höchstens {GAME_PTS_PER_DAY} Punkte pro Tag{gamePtsToday() >= GAME_PTS_PER_DAY ? ' – heute ist das Limit erreicht, du kannst trotzdem spielen' : ''}.</p>
     <div className="games">{SHOWN_GAMES.map(g => {
       const u = unlocked(g);
-      return <div key={g.id} className={'game' + (u ? '' : ' locked')} onClick={u ? undefined : () => toast('Noch ' + (g.need - d.points) + ' Punkte bis ' + g.n + ' – lern weiter!', 3000, { label: 'Lernen', fn: () => nav('setup') })}>
+      return <div key={g.id} className={'game' + (u ? '' : ' locked')} onClick={u ? undefined : () => toast(lrsOn('noPercent') ? g.n + ' ist noch nicht frei – lern weiter!' : 'Noch ' + (g.need - d.points) + ' Punkte bis ' + g.n + ' – lern weiter!', 3000, { label: 'Lernen', fn: () => { const l = todayList(book()); if (l.due.length + l.fresh.length) startToday(); else startRun(); } })}>
         <div className="gart">{I.ART[g.id]}</div>
         <div><h3>{g.n}</h3><p>{g.d}</p>
           {u ? <button className="btn" onClick={() => playGame(g.id)}>Spielen</button>
-            : <><div className="bar"><i style={{ width: Math.min(100, d.points / g.need * 100) + '%' }} /></div><small>ab {g.need} Punkten · noch {g.need - d.points}</small></>}
+            : <><div className="bar"><i style={{ width: Math.min(100, d.points / g.need * 100) + '%' }} /></div><small>{lrsOn('noPercent') ? 'Noch nicht frei – lern weiter' : 'ab ' + g.need + ' Punkten · noch ' + (g.need - d.points)}</small></>}
           {d.games[g.id] && <small style={{ display: 'block', marginTop: 6, color: 'var(--mut)' }}>Bestes Ergebnis: {d.games[g.id].best} Punkte</small>}
         </div>
       </div>;
