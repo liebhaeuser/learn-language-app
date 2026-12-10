@@ -3,6 +3,11 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.25', date: '2026-12-10', title: 'Sicherung für deine Daten', items: [
+    'Einstellungen: Mit „Sicherung speichern“ legst du alle Bücher, Vokabeln, Punkte und Einstellungen in einer Datei ab. Mit „Sicherung laden“ holst du sie auf diesem oder einem neuen Gerät zurück. Aufnahmen sind nicht enthalten.',
+    'Die App bittet den Browser, deine Daten nicht automatisch zu löschen. In den Einstellungen steht, ob das geklappt hat und wann die letzte Sicherung war.',
+    'Geht in der App etwas schief, erscheint eine ruhige Seite statt eines weißen Bildschirms. Dort kannst du neu laden, die laufende Einheit verwerfen oder gleich eine Sicherung speichern.'
+  ] },
   { v: '0.3.24', date: '2026-12-08', title: 'Wochenziel, Vorschau und Stempel', items: [
     'Start: Unter „Heute dran“ steht, an wie vielen Tagen du diese Woche geübt hast (Ziel: 4 von 7 Tagen). Mit Lese-Rechtschreib-Hilfe steht dort nur, wie viele Tage du geübt hast.',
     'Nach „Heute dran“ siehst du, wie viele Wörter morgen auf dich warten und wie lange das ungefähr dauert.',

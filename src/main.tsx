@@ -4,6 +4,7 @@ import '@fontsource-variable/outfit';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { App } from './App';
+import { ErrorBoundary } from './screens/ErrorBoundary';
 import { initStore } from './state';
 import { initSpeech } from './lib/speech';
 import { updateSig } from './ui';
@@ -11,7 +12,9 @@ import { updateSig } from './ui';
 (async () => {
   await initStore();
   initSpeech();
-  createRoot(document.getElementById('root')!).render(<App />);
+  // ask the browser not to delete the app data when storage runs low (it may refuse)
+  try { void navigator.storage?.persist?.(); } catch { /* not available */ }
+  createRoot(document.getElementById('root')!).render(<ErrorBoundary><App /></ErrorBoundary>);
   // Service Worker (Offline, „App installieren“) – nur im fertigen Build vorhanden
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     import('virtual:pwa-register').then(m => {

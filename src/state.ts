@@ -41,6 +41,8 @@ export interface Data {
   newDay?: { d: string; n: Record<string, number> };
   /** version whose "Was ist neu?" page was last opened (new installs start at the current version) */
   seen?: string;
+  /** day of the last backup file (YYYY-MM-DD) */
+  backup?: string;
   /** 1 once the English sample book was switched to "The New Best Shots 1" (see swapEnglishBook) */
   enSwap?: 1;
 }
@@ -102,9 +104,14 @@ let ver = 0;
 const subs = new Set<() => void>();
 let saveT: ReturnType<typeof setTimeout> | undefined;
 
+/** Is this a usable saved state (also used for backup files)? */
+export const validData = (d: unknown): d is Data => !!d && typeof d === 'object' && (d as Data).v === 1 && Array.isArray((d as Data).books) && (d as Data).books.every(b => b && typeof b.id === 'string' && Array.isArray(b.chapters));
+const merge = (d: Data): Data => ({ ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } });
+/** Replace everything with the data of a backup file. */
+export function replaceAll(d: Data) { data = merge(d); store.update(() => {}); }
 export async function initStore() {
   const d = await kvGet<Data>('data');
-  if (d && d.v === 1 && Array.isArray(d.books)) data = { ...fresh(), ...d, settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } };
+  if (validData(d)) data = merge(d);
   if (d && d.seen === undefined) data.seen = '';   // existing users see the "new" hint once
   if (d && d.onboarded === undefined) data.onboarded = true;   // existing users: no first-start questions
   if (d && !d.enSwap) { data.books = swapEnglishBook(data.books); data.enSwap = 1; }

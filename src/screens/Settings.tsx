@@ -5,6 +5,7 @@ import { ask, go, nav, parentGate, setParent, toast, useParent, versionTap } fro
 import { VERSION } from '../changelog';
 import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
+import { readBackup, replaceAll, saveBackup } from '../lib/backup';
 
 const SAMPLE: Record<SpeakLang, string> = { fr: 'Bonjour ! Je m’appelle Léa.', en: 'Hello! Nice to meet you.', de: 'Hallo! Schön, dich kennenzulernen.' };
 const LANGS: SpeakLang[] = ['fr', 'en', 'de'];
@@ -91,6 +92,7 @@ export function Settings() {
       <p className="note" style={{ marginTop: 6 }}>Freigeschaltet bis die App neu geöffnet wird. Hier und unter „Leichter lesen &amp; schreiben“ kannst du jetzt die Einstellungen für Eltern ändern.</p>
       <button className="btn ghost" onClick={() => setParent(false)}>Elternbereich wieder sperren</button>
     </section>}
+    <BackupCard />
     <section className="card">
       <h3>Alles zurücksetzen</h3>
       <p className="note" style={{ marginTop: 6 }}>Löscht alle Bücher, Vokabeln, Punkte und Einstellungen auf diesem Gerät. Das lässt sich nicht rückgängig machen.</p>
@@ -132,5 +134,28 @@ function LrsCard() {
         {parent && sw('kidMayGrade', 'Kind darf die Bewertung selbst umschalten (ab ca. 14)', v => parentGate(() => set({ kidMayGrade: v })))}
       </div>
     </>}
+  </section>;
+}
+
+/* Backup file: the only protection against a lost phone or cleared browser data. */
+function BackupCard() {
+  const d = useData();
+  const [kept, setKept] = useState<boolean | null>(null);
+  useEffect(() => { navigator.storage?.persisted?.().then(setKept).catch(() => setKept(null)); }, []);
+  const load = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const data = await readBackup(f);
+      ask('Sicherung laden? Alle Bücher, Vokabeln, Punkte und Einstellungen auf diesem Gerät werden durch die Sicherung ersetzt.', 'Laden', () => { replaceAll(data); nav('home'); toast('Sicherung geladen'); });
+    } catch (e) { toast((e as Error).message, 4500); }
+  };
+  return <section className="card" id="backup">
+    <h3>Sicherung</h3>
+    <p className="note" style={{ marginTop: 6 }}>Alle Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherungsdatei, damit nichts verloren geht, wenn das Handy kaputtgeht oder der Browser aufräumt. Aufnahmen sind nicht enthalten.</p>
+    <p className="note">{d.backup ? 'Letzte Sicherung: ' + d.backup.split('-').reverse().join('.') : 'Noch keine Sicherung gespeichert.'}{kept === false ? ' Der Browser kann die Daten bei Platzmangel löschen.' : kept ? ' Der Browser schützt die Daten vor automatischem Löschen.' : ''}</p>
+    <div className="acts">
+      <button className="btn ghost" id="backupSave" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button>
+      <label className="btn ghost" style={{ cursor: 'pointer' }}>Sicherung laden …<input id="backupLoad" type="file" accept="application/json,.json" hidden onChange={e => { void load(e.target.files?.[0]); e.target.value = ''; }} /></label>
+    </div>
   </section>;
 }
