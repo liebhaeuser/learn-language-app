@@ -36,7 +36,7 @@ async def main():
     r=await pg.inner_text('main'); ok('kein Zeitbonus für Karteikarten-Runde', '20 Bonuspunkte' not in r)
     # games page shows new thresholds
     await pg.click('.tabs [data-tab=games]'); await pg.wait_for_timeout(300)
-    t=await pg.inner_text('main'); ok('Freischaltung 100/400/900/1600', 'ab 400 Punkten' in t and 'ab 1600 Punkten' in t, t[-200:].replace('\n',' '))
+    t=await pg.inner_text('main'); ok('Freischaltung 200/500/800/1200/2400', 'ab 800 Punkten' in t and 'ab 2400 Punkten' in t, t[-200:].replace('\n',' '))
     ok('Hinweis Spielpunkte-Limit', 'höchstens 30 Punkte pro Tag' in t)
     ok('keine JS-Fehler', not errs, errs[:3])
     await b.close()

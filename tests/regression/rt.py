@@ -14,7 +14,8 @@ if os.environ.get('CHROME'):
 async def skip_intro(pg, max_n=5):
     """Mix: move past "new word" cards (they are not questions). Returns how many were skipped."""
     n = 0
-    while n < max_n and await pg.locator('#introNext').count():
+    while n < max_n and (await pg.locator('#introNext').count() or await pg.locator('#introShow').count()):
+        if await pg.locator('#introShow').count(): await pg.click('#introShow'); await pg.wait_for_timeout(80)   # Heute dran: show the translation first
         await pg.click('#introNext'); await pg.wait_for_timeout(120); n += 1
     return n
 

@@ -3,6 +3,14 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.28', date: '2026-12-10', title: 'Besser merken', items: [
+    'Neue Wörter: Die Übersetzung ist erst nach „Übersetzung zeigen“ zu sehen. „Kannte ich schon“ ist jetzt ein echter Test: Du tippst das Wort, ohne es vorher gesehen zu haben.',
+    'In „Heute dran“ tippst du die Wörter jetzt immer auf Englisch oder Französisch. Auch bei Multiple Choice kommt manchmal die andere Richtung.',
+    'Hören bringt ein Wort höchstens bis Stufe 3. Weiter hoch geht es nur mit Tippen und Satzbau.',
+    'Hast du dich bei einem Wort gerade erst verschrieben, wird es nicht gleich wieder befördert, sondern früher noch einmal gefragt.',
+    'Buchstabenkacheln für ein einzelnes Wort geben weniger Punkte. Die Spiele schalten sich etwas später frei.',
+    'Ist „Heute dran“ fertig, kannst du ein paar weitere neue Wörter üben.'
+  ] },
   { v: '0.3.27', date: '2026-12-10', title: 'Deine Daten sind besser geschützt', items: [
     'Sind die gespeicherten Daten nicht lesbar, überschreibt die App sie nicht mehr. Du bekommst einen Hinweis, und eine Kopie bleibt erhalten.',
     'Klappt das Speichern nicht (zum Beispiel weil der Speicher voll ist), steht ein Hinweis oben, und du kannst gleich eine Sicherung speichern.',

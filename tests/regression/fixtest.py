@@ -24,7 +24,9 @@ async def m():
         await pg.click('#todaybtn'); await pg.wait_for_timeout(300)
         neu = None
         for k in range(12):
-            if await pg.locator('#q.intro').count(): await pg.click('#introNext'); await pg.wait_for_timeout(150)
+            if await pg.locator('#q.intro').count():
+                if await pg.locator('#introShow').count(): await pg.click('#introShow'); await pg.wait_for_timeout(80)
+                await pg.click('#introNext'); await pg.wait_for_timeout(150)
             if await pg.locator('#q[data-neu]').count():
                 await solve(pg, correct=False); neu = True; break
             await solve(pg); await pg.click('#nx'); await pg.wait_for_timeout(120)

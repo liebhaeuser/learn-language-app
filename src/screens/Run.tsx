@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { addDays, BONUS_PER_DAY, book, dueTomorrow, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, noteDay, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
+import { addDays, BONUS_PER_DAY, book, dueTomorrow, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, moreNew, noteDay, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
 import { addPoints, ask, nav, setGuard, toast, type View } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
 import { check, checkLenient, deacc, markDiff, norm, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
@@ -107,6 +107,12 @@ export function startReview(list: Item[], opt: { once?: boolean; kind?: 'due' | 
   next(false); nav('run');
 }
 /** "Heute dran": words that are due for repetition plus a few new ones, every word once. */
+/** A few more new words after "Heute dran" is finished. */
+export function startMoreNew() {
+  const list = moreNew(book());
+  if (!list.length) { toast('Es gibt gerade keine neuen Wörter.'); return; }
+  startReview(list, { once: true, kind: 'due' });
+}
 export function startToday() {
   const { due, fresh } = todayList(book());
   const list = [...due, ...fresh];
@@ -198,6 +204,8 @@ function next(render = true) {
   if (R.kind !== 'spell' && mode === 'type' && it.kind === 'word' && store.get().settings.lrs.on && (R.tf?.[it.id] || 0) >= 2) mode = 'build';   // LRS: two wrong tries at typing, so offer letter tiles
   if (mode === 'listen') dir = 'fd';
   if (mode === 'build' || mode === 'type' && quick || R.kind === 'spell') dir = 'df';
+  // Heute dran: typing always asks for the foreign word (production); about every third multiple-choice question of a known word does too
+  else if (R.kind === 'due' && it.kind === 'word' && !intro && R.dir !== 'fd') { if (mode === 'type') dir = 'df'; else if (mode === 'mc' && !isNew(it) && Math.random() < 0.34) dir = 'df'; }
   const fwd = dir === 'fd', L = R.lang;
   const q: Q = intro ? { it, intro: true, mode: 'mc', ask: it.term, askL: L, ans: it.tr, ansL: 'de' }
     : { it, neu: R.kind === 'due' && isNew(it), quick: quick || undefined, mode: mode as QMode, ask: fwd ? it.term : it.tr, askL: fwd ? L : 'de', ans: fwd ? it.tr : it.term, ansL: fwd ? 'de' : L };
@@ -270,11 +278,14 @@ function answer(res: CheckResult) {
     const t = today(), hits = it.day === t ? (it.hits || 0) + 1 : 1;
     store.update(() => {
       // "almost" keeps the level (only a clean answer moves a word up)
-      const up = res === 'ok' && it.up !== t && (it.level || 0) < MAXLEVEL[q.mode] && spaced(it, t);
+      // a word that slipped within the last FORGIVE_DAYS days is not promoted again right away: it is asked again after a shorter interval
+      const lapse = (it.level || 0) >= 3 && !!it.fg && addDays(it.fg, FORGIVE_DAYS) > t;
+      const up = res === 'ok' && !lapse && it.up !== t && (it.level || 0) < MAXLEVEL[q.mode] && spaced(it, t);
       if (up) { it.level = (it.level || 0) + 1; it.up = t; }
       it.day = t; it.hits = hits;
       // spaced repetition: next date by the new level; a word answered again before it is due keeps its date unless it moved up
       if (res === 'almost') it.due = addDays(t, 1);
+      else if (res === 'ok' && lapse && (!it.due || it.due <= t)) it.due = addDays(t, INTERVAL[Math.max(1, (it.level || 0) - 1)]);
       else if (!up && (it.level || 0) >= MAXLEVEL[q.mode] && (it.level || 0) < 5 && (!it.due || it.due <= t)) it.due = addDays(t, 1);   // this mode can't prove more: ask again soon with a better one
       else if (up || !it.due || it.due <= t) it.due = addDays(t, INTERVAL[Math.min(5, it.level || 0)]);
     });
@@ -283,7 +294,8 @@ function answer(res: CheckResult) {
     // Points: half for "almost", for the same word from the 3rd time today and for mastered words;
     // self-rated cards at most 15 per round; streak bonus at most 3 times per round.
     const ld0 = store.get().learnDay, ld = ld0 && ld0.d === t ? { ...ld0 } : { d: t, n: 0, flash: 0, bonus: 0 };
-    let p = res === 'ok' ? PTS[q.mode] : Math.ceil(PTS[q.mode] / 2);
+    const base = q.mode === 'build' && q.letters ? 12 : PTS[q.mode];   // letter tiles for a single word help a lot: fewer points
+    let p = res === 'ok' ? base : Math.ceil(base / 2);
     if (hits >= 3) p = Math.ceil(p / 2);
     if (levelBefore >= 5) p = Math.ceil(p / 2);
     if (ld.n >= LEARN_PTS_MAX) p = 0; else if (ld.n >= LEARN_PTS_FULL) p = Math.ceil(p / 2);
@@ -407,16 +419,26 @@ function Marked({ ans, typed }: { ans: string; typed: string }) {
     (focused, so Enter/Space work); if the time box ran out meanwhile, the button leads to the result. */
 function IntroCard({ q, lang, last }: { q: Q; lang: Lang; last: boolean }) {
   const btn = useRef<HTMLButtonElement>(null);
+  // Heute dran: the translation stays hidden first, so "Kannte ich schon" is a real pre-test (the answer is not on the screen)
+  const pre = R?.kind === 'due' && q.it.kind === 'word' && !last && !store.get().settings.lrs.on;
+  const [shown, setShown] = useState(!pre);
+  useEffect(() => { setShown(!pre); }, [q, pre]);
   useEffect(() => {
     btn.current?.focus();
     void speak(q.it.term, lang, { queue: true }); noteHeard(q.it.term);
   }, [q]);
+  useEffect(() => { if (shown) btn.current?.focus(); }, [shown]);
   return <section className="card qcard intro" id="q" role="group" aria-labelledby="introh">
     <div className="mode" id="introh">Neues Wort</div>
     <div className="ask" lang={lang}><span>{q.it.term}</span><SpeakBtn t={q.it.term} l={lang} /></div>
-    <div className="back"><span lang="de">{q.it.tr}</span>{q.it.ex && <small className="ex" lang={lang}>{q.it.ex}</small>}</div>
-    <div className="acts">{R?.kind === 'due' && q.it.kind === 'word' && !last && !store.get().settings.lrs.on && <button className="btn ghost" id="introQuick" onClick={() => { if (R) R.quick = true; next(); }}>Kannte ich schon</button>}<button ref={btn} className="btn big" id="introNext" onClick={() => next()}
-      aria-label={last ? 'Zum Ergebnis' : 'Weiter – gleich wird das Wort ' + q.it.term + ' abgefragt'}>{last ? 'Ergebnis' : 'Weiter'}</button></div>
+    {shown
+      ? <div className="back"><span lang="de">{q.it.tr}</span>{q.it.ex && <small className="ex" lang={lang}>{q.it.ex}</small>}</div>
+      : <p className="note" style={{ textAlign: 'center' }}>Kennst du das Wort schon?</p>}
+    <div className="acts">{!shown
+      ? <><button ref={btn} className="btn big" id="introShow" onClick={() => setShown(true)}>Übersetzung zeigen</button>
+        <button className="btn ghost" id="introQuick" onClick={() => { if (R) R.quick = true; next(); }}>Kannte ich schon</button></>
+      : <button ref={btn} className="btn big" id="introNext" onClick={() => next()}
+        aria-label={last ? 'Zum Ergebnis' : 'Weiter – gleich wird das Wort ' + q.it.term + ' abgefragt'}>{last ? 'Ergebnis' : 'Weiter'}</button>}</div>
   </section>;
 }
 

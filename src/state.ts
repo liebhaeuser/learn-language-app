@@ -53,7 +53,7 @@ export const MODEDESC: Record<Mode, string> = { mix: 'alles gemischt', flash: 'I
 /** Points per correct answer: producing the word is worth more than recognising it. */
 export const PTS: Record<Exclude<Mode, 'mix'>, number> = { flash: 1, mc: 8, listen: 10, type: 20, build: 20 };
 /** Highest level a mode can lead to: self-rated cards and multiple choice don't make a word "learned". */
-export const MAXLEVEL: Record<Exclude<Mode, 'mix'>, number> = { flash: 2, mc: 3, listen: 5, type: 5, build: 5 };
+export const MAXLEVEL: Record<Exclude<Mode, 'mix'>, number> = { flash: 2, mc: 3, listen: 3, type: 5, build: 5 };
 /** Points from mini games per day that count (games must not replace learning). */
 export const GAME_PTS_PER_DAY = 30;
 /** Learning points per day at full value; beyond that half (learning in small portions is better). */
@@ -83,12 +83,12 @@ export const GOAL_DEFAULT = 10;
 
 export interface GameMeta { id: 'balloons' | 'penalty' | 'memory' | 'scramble' | 'arhunt' | 'maze'; n: string; need: number; d: string; /** not offered in the app for now */ hidden?: boolean }
 export const GAMES: GameMeta[] = [
-  { id: 'balloons', n: 'Luftballons', need: 100, d: 'Ballons steigen auf – tippe den mit der richtigen Vokabel an.' },
-  { id: 'penalty', n: 'Vokabel-Elfmeter', need: 250, d: 'Schieß den Ball ins Eck mit der richtigen Vokabel.' },
-  { id: 'memory', n: 'Memory', need: 400, d: 'Wort und Übersetzung als 3D-Kartenpaare finden.' },
-  { id: 'scramble', n: 'Buchstabensalat', need: 900, d: 'Buchstabenwürfel in die richtige Reihenfolge bringen.' },
-  { id: 'arhunt', n: 'Vokabel-Jagd', need: 1200, d: 'Wörter schweben um dich herum – dreh dich mit dem Handy und finde sie.', hidden: true },
-  { id: 'maze', n: 'Kugel-Labyrinth', need: 1600, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
+  { id: 'balloons', n: 'Luftballons', need: 200, d: 'Ballons steigen auf – tippe den mit der richtigen Vokabel an.' },
+  { id: 'penalty', n: 'Vokabel-Elfmeter', need: 500, d: 'Schieß den Ball ins Eck mit der richtigen Vokabel.' },
+  { id: 'memory', n: 'Memory', need: 800, d: 'Wort und Übersetzung als 3D-Kartenpaare finden.' },
+  { id: 'scramble', n: 'Buchstabensalat', need: 1200, d: 'Buchstabenwürfel in die richtige Reihenfolge bringen.' },
+  { id: 'arhunt', n: 'Vokabel-Jagd', need: 1600, d: 'Wörter schweben um dich herum – dreh dich mit dem Handy und finde sie.', hidden: true },
+  { id: 'maze', n: 'Kugel-Labyrinth', need: 2400, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
 ];
 /** Games shown in the app (lists, unlock messages, counts). */
 /** Chapter state for the learning path: mastered = at least 5 words and 80 % sure. */
@@ -277,6 +277,12 @@ export function todayList(b: Book): { due: Item[]; fresh: Item[]; dueTotal: numb
   const quota = all.length > 30 ? 0 : Math.max(0, newMax - newToday(b.id));
   const fresh = newItems(b).slice(0, due.length >= dueMax ? Math.min(2, quota) : quota);
   return { due, fresh, dueTotal: all.length };
+}
+/** Extra new words offered after "Heute dran" is done (only while nothing is overdue in bulk). */
+export const NEW_MORE = 3;
+export function moreNew(b: Book): Item[] {
+  if (dueItems(b).length > 30) return [];
+  return newItems(b).slice(0, data.settings.lrs.on ? 2 : NEW_MORE);
 }
 export const goalOf = () => data.settings.goal || GOAL_DEFAULT;
 /** Goal reached: enough words today, or everything that was due and new today is done (at least 5 words) - the plan can run out of words. */

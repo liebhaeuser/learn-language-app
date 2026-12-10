@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { addDays, backupDue, book, doneToday, SHOWN_GAMES, goalMet, goalOf, chapterMastered, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
+import { addDays, backupDue, book, moreNew, doneToday, SHOWN_GAMES, goalMet, goalOf, chapterMastered, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav, toast } from '../ui';
 import { saveBackup } from '../lib/backup';
 import { CHANGELOG, VERSION } from '../changelog';
-import { SpeakBtn, startReview, startRun, startSpell, startToday } from './Run';
+import { SpeakBtn, startMoreNew, startReview, startRun, startSpell, startToday } from './Run';
 import { hasVoice, onSpeechChange, piperReady, wsKnown } from '../lib/speech';
 import * as I from '../icons';
 
@@ -57,6 +57,7 @@ export function Home() {
         </div>}
         <button className="btn" id="todaybtn" onClick={startToday}>Los – {nToday} {nToday === 1 ? 'Wort' : 'Wörter'}</button>
       </> : <p className="note" style={{ margin: '4px 0 10px' }}>Für heute ist alles wiederholt. Gut gemacht!{nd ? ' Die nächsten Wörter sind ' + (nd === addDays(today(), 1) ? 'morgen' : 'am ' + nd.split('-').reverse().slice(0, 2).join('.') + '.') + ' dran.' : ''}</p>}
+      {nToday === 0 && moreNew(b).length > 0 && <button className="btn ghost" id="morenew" style={{ marginBottom: 10 }} onClick={startMoreNew}>{moreNew(b).length} weitere neue Wörter üben</button>}
       <div className="goal" role="img" aria-label={lrs ? 'Heute geübt: ' + gd + ' Wörter' : 'Tagesziel: ' + Math.min(gd, goal) + ' von ' + goal + ' Wörtern'}>
         {!lrs && <div className="bar"><i style={{ width: (met ? 100 : Math.min(100, gd / goal * 100)) + '%' }} /></div>}
         <small>{lrs ? 'Heute geübt: ' + gd + (gd === 1 ? ' Wort' : ' Wörter') : met ? 'Tagesziel geschafft!' : 'Tagesziel: ' + gd + ' von ' + goal + ' Wörtern'}</small>
