@@ -10,6 +10,7 @@ async def _welcome(pg):
   except Exception: pass
 
 res=[]
+IDB_GET_UX = """k => new Promise(res => { const r = indexedDB.open('vokabeltraining'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => { res(q.result === undefined ? null : q.result); r.result.close(); }; }; })"""
 def ok(n,c,x=''): res.append(('PASS' if c else 'FAIL')+' '+n+(' '+str(x) if x!='' else ''))
 async def main():
   async with async_playwright() as p:
@@ -56,8 +57,20 @@ async def main():
     pts0=int(await pg.inner_text('#ptsN'))
     await pg.fill('#ti','völlig falsch'); await pg.click('.tf button'); await pg.wait_for_timeout(200)
     fb=await pg.inner_text('#fb'); ok('Deine Antwort angezeigt', 'Deine Antwort' in fb and 'völlig falsch' in fb)
-    await pg.click('#ovr'); await pg.wait_for_timeout(200)
-    ok('Ich hatte recht → ohne Punkte, Hinweis', int(await pg.inner_text('#ptsN'))==pts0 and 'ohne Punkte' in await pg.inner_text('#fb'))
+    ok('Zufallsantwort: kein "Ich hatte recht"', await pg.locator('#ovr').count()==0)
+    # next question: a near miss (two letters off, no typo-tolerance) offers the button
+    await pg.click('#nx'); await pg.wait_for_timeout(200)
+    await skip_intro(pg)
+    ask=(await pg.inner_text('.ask')).strip()
+    d=await pg.evaluate(IDB_GET_UX,'data'); bk=next(x for x in d['books'] if x['id']==d['bookId'])
+    its=[i for c in bk['chapters'] for i in c['items']]
+    it=next((i for i in its if i['term']==ask or i['tr']==ask),None); sol=(it['tr'] if it and it['term']==ask else it['term']) if it else ''
+    if len(sol)>=5 and ' ' not in sol:
+      await pg.fill('#ti',sol[:-2]+'qq'); await pg.click('.tf button'); await pg.wait_for_timeout(200)
+      has=await pg.locator('#ovr').count()==1; ok('nahe Antwort bietet "Ich hatte recht" an', has, sol)
+      if has:
+        await pg.click('#ovr'); await pg.wait_for_timeout(200)
+        ok('Ich hatte recht → ohne Punkte, Hinweis', int(await pg.inner_text('#ptsN'))==pts0 and 'ohne Punkte' in await pg.inner_text('#fb'))
     await pg.click('#nx'); await pg.wait_for_timeout(200)
     await pg.click('.runtop button:has-text("Beenden")'); await pg.wait_for_timeout(200)
     ok('Beenden fragt nach', await pg.locator('.modal').count()==1)

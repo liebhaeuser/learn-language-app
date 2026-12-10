@@ -28,9 +28,9 @@ async def main():
     p0=int(await pg.inner_text('#ptsN'))
     for k in range(5):
       await pg.fill('#ti','x'); await pg.click('.tf button'); await pg.wait_for_timeout(150)
-      await pg.click('#ovr'); await pg.wait_for_timeout(100)
+      if k==0: ok('"x" bietet kein "Ich hatte recht" an', await pg.locator('#ovr').count()==0)
       await pg.click('#nx'); await pg.wait_for_timeout(150)
-    p1=int(await pg.inner_text('#ptsN')); ok('"x" + Ich hatte recht: keine Punkte', p1==p0, p1-p0)
+    p1=int(await pg.inner_text('#ptsN')); ok('"x": keine Punkte', p1==p0, p1-p0)
     await pg.click('.runtop button:has-text("Beenden")'); await pg.click('.modal button:has-text("Beenden")'); await pg.wait_for_timeout(300)
     # those wrong-then-overridden answers are not hard words; now produce real mistakes
     await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)

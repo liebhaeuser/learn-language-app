@@ -75,6 +75,13 @@ export function check(input: string, ans: string): CheckResult {
   return 'no';
 }
 
+/** Could the typed answer be a valid alternative (typo, synonym) rather than a random guess? Used to offer "Ich hatte recht". */
+export function plausible(input: string, ans: string): boolean {
+  const v = deacc(translit(norm(expand(input))));
+  if (v.replace(/[^a-z]/g, '').length < 3) return false;
+  return variants(ans).some(o => { const f = deacc(translit(o)); return dlev(f, v) <= Math.max(2, Math.ceil(f.length / 2)); });
+}
+
 const GROUPS: Record<string, string[]> = {
   fr: ["qu'est-ce que", "qu'est-ce qu'", 'il y a', "s'il te plaît", "s'il vous plaît"],
   en: ['a lot of', 'in front of'],

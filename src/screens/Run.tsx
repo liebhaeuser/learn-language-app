@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { addDays, BONUS_PER_DAY, book, dueTomorrow, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, moreNew, noteDay, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
 import { addPoints, ask, nav, setGuard, toast, type View } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
-import { check, checkLenient, deacc, markDiff, norm, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
+import { check, checkLenient, deacc, markDiff, norm, plausible, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
 import { getLastSaid, noVoice, speak } from '../lib/speech';
 import { mixMode, mixNext, type MixRound } from '../lib/mix';
 import * as I from '../icons';
@@ -574,7 +574,7 @@ export function Run() {
         {((!ok && !fNo) || r.res === 'almost') && <span>Richtig ist: <strong lang={q.ansL}>{q.mode === 'type' ? <Marked ans={q.ans} typed={typed} /> : q.ans}</strong>{lrsOn('readAll') && <SpeakBtn t={q.ans} l={q.ansL} />}</span>}
         {q.mode === 'type' && (!ok || r.res === 'almost') && hintOf(q, typed) && <small className="memo"><b>Merkhilfe:</b> {hintOf(q, typed)}</small>}
           </>}
-        {q.mode === 'type' && !ok && !store.get().settings.lrs.on && (overridden ? <span className="ovrd">Zählt nicht als Fehler (ohne Punkte).</span>
+        {q.mode === 'type' && !ok && !store.get().settings.lrs.on && (overridden || plausible(typed, q.ans)) && (overridden ? <span className="ovrd">Zählt nicht als Fehler (ohne Punkte).</span>
           : <button className="btn ghost sm" id="ovr" onClick={override}>Ich hatte recht</button>)}
         {ok && bonus && !lrsOn('noPercent') && <span className="streak">+10 Serienbonus</span>}
         <button ref={nxRef} className="btn" id="nx" onClick={() => (isLast ? finish(true) : next())}>{isLast ? 'Ergebnis' : 'Weiter'}</button>
