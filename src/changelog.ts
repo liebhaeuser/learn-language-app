@@ -3,6 +3,12 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.33', date: '2026-12-10', title: 'Wörter bearbeiten', items: [
+    'Bei jedem Wort gibt es jetzt einen Stift. Du kannst Wort, Übersetzung und Beispielsatz ändern, ohne dass der Lernstand verloren geht.',
+    'Ein Wort lässt sich in ein anderes Kapitel verschieben.',
+    'Neu: Suche in der Vokabelliste.',
+    'Dasselbe Wort mit einer zweiten Bedeutung kannst du nach einer Rückfrage hinzufügen.'
+  ] },
   { v: '0.3.32', date: '2026-12-10', title: 'Feinschliff nach dem Test', items: [
     'Hören bringt ein Wort nur bis Stufe 3. Ab Stufe 3 gibt es deshalb keine Hörfragen mehr, die Wörter kommen nicht mehr zu oft zurück.',
     'Kleine Schäden in den gespeicherten Daten oder in einer Sicherung werden repariert, statt alles zu sperren. Eine geladene Sicherung wird auch dann gespeichert, wenn vorher ein Ladefehler da war.',
