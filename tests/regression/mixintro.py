@@ -38,7 +38,12 @@ async def m():
         await pg.goto(BASE + '#setup'); await pg.wait_for_timeout(300)
         ok('M0 Karteikarten-Untertitel "In Ruhe durchgehen"', 'In Ruhe durchgehen' in await pg.inner_text('.chip.mode:has-text("Karteikarten")'))
         await setup(pg, mode='Mix', mins='20 Fragen')
-        await pg.wait_for_timeout(500)
+        # sentences never get an intro card, so start again until the round begins with a word
+        for _ in range(8):
+            await pg.wait_for_timeout(400)
+            if await pg.locator('#q.intro').count(): break
+            await quit_run(pg); await setup(pg, mode='Mix', mins='20 Fragen')
+        await pg.wait_for_timeout(300)
         ok('M1 erste Karte ist "Neues Wort"', await pg.locator('#q.intro').count() == 1 and 'Neues Wort' in await pg.inner_text('#q .mode'), (await pg.inner_text('body'))[:200].replace('\n', ' | '))
         term = (await pg.inner_text('#q .ask')).strip().split('\n')[0].strip()
         tr = (await pg.inner_text('#q .back span')).strip()
