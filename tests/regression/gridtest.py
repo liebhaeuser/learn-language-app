@@ -50,7 +50,7 @@ async def m0():
         p0 = int(await pg.inner_text('#ptsN'))
         # tap one cell after the other
         for k in path: await pg.locator('.gc').nth(k).click(); await pg.wait_for_timeout(40)
-        ok('G3 angetippte Buchstaben stehen oben', ((await pg.inner_text('#built')).replace('\n', '').strip().lower()) == sol.lower(), await pg.inner_text('#built'))
+        ok('G3 angetippte Buchstaben stehen oben', (((await pg.text_content('#built')) or '').strip().lower()) == sol.lower(), await pg.text_content('#built'))
         await pg.click('#bc'); await pg.wait_for_timeout(250)
         ok('G4 richtig nachgefahren zählt', 'ok' in (await pg.get_attribute('#fb .fb', 'class')), await pg.get_attribute('#fb .fb', 'class'))
         ok('G5 Punkte nur wie bei Kacheln (12)', int(await pg.inner_text('#ptsN')) - p0 <= 12, int(await pg.inner_text('#ptsN')) - p0)
@@ -64,7 +64,7 @@ async def m0():
         for bx in boxes[1:]:
             x, y = c(bx); await pg.mouse.move(x, y, steps=4)
         await pg.mouse.up(); await pg.wait_for_timeout(100)
-        ok('G6 Wischen durch die Felder', ((await pg.inner_text('#built')).replace('\n', '').strip().lower()) == sol.lower(), await pg.inner_text('#built'))
+        ok('G6 Wischen durch die Felder', (((await pg.text_content('#built')) or '').strip().lower()) == sol.lower(), await pg.text_content('#built'))
         # a cell that is not a neighbour is ignored
         far = next((k for k in range(n * n) if k not in path and not (abs(k // n - path[-1] // n) <= 1 and abs(k % n - path[-1] % n) <= 1)), None)
         before = len(path)
