@@ -4,11 +4,12 @@ import { addPoints, ask, nav, setGuard, toast, type View } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
 import { check, checkLenient, deacc, markDiff, norm, plausible, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
 import { getLastSaid, noVoice, speak } from '../lib/speech';
+import { canAdd, gridOk, makeGrid } from '../lib/grid';
 import { mixMode, mixNext, type MixRound } from '../lib/mix';
 import * as I from '../icons';
 
 type QMode = Exclude<Mode, 'mix'>;
-interface Q { it: Item; neu?: boolean; /** mix: "new word" card shown before the first question (no answer, no points) */ intro?: boolean; /** Heute dran: quick typing test chosen with "Kannte ich schon" */ quick?: boolean; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[]; /** single letters as tiles (reading/writing help) */ letters?: boolean }
+interface Q { it: Item; neu?: boolean; /** mix: "new word" card shown before the first question (no answer, no points) */ intro?: boolean; /** Heute dran: quick typing test chosen with "Kannte ich schon" */ quick?: boolean; mode: QMode; ask: string; askL: SpeakLang; ans: string; ansL: SpeakLang; opts?: string[]; toks?: string[]; pool?: { t: string; i: number }[]; /** single letters as tiles (reading/writing help) */ letters?: boolean; /** letter grid side (tracing the word); pool then holds the n*n cells */ grid?: number }
 interface RunState {
   bookId: string; lang: Lang; pool: Item[]; all: Item[]; mode: Mode; dir: 'fd' | 'df' | 'mix';
   total: number; end: number; review: boolean; queue: Item[]; qTotal: number;
@@ -49,7 +50,7 @@ function saveRun() {
       bookId: R.bookId, pool: R.pool.map(i => i.id), mode: R.mode, dir: R.dir, total: R.total, end: R.end, review: R.review,
       queue: R.queue.map(i => i.id), qTotal: R.qTotal, n: R.n, ok: R.ok, streak: R.streak, best: R.best, pts: R.pts,
       wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null, mixR: R.mixR, shown: R.shown,
-      q: q ? { id: q.it.id, neu: q.neu, intro: q.intro, quick: q.quick, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters } : null
+      q: q ? { id: q.it.id, neu: q.neu, intro: q.intro, quick: q.quick, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters, grid: q.grid } : null
     }));
   } catch { /* privat-Modus o. Ä. */ }
 }
@@ -149,10 +150,17 @@ function dueMode(it: Item, mode: Mode): Mode {
   return mode === 'type' ? 'type' : 'mc';
 }
 /** Tiles for a sentence (words) or for a single word (letters, two extra letters from level 3 on). */
-function fillBuild(q: Q) {
+function fillBuild(q: Q, grid = false) {
   const it = q.it, ans = q.ans.trim();
   q.letters = it.kind === 'word' && !/\s/.test(ans) && ans.length >= 2 && ans.length <= 16;
   q.toks = q.letters ? [...ans] : tokens(q.ans, q.ansL);
+  q.grid = undefined;
+  if (grid && q.letters && gridOk(ans)) {   // letter grid: the solution is a path of neighbouring cells, the rest is filled with letters of other words
+    const g = makeGrid(ans, [...R!.all.filter(x => x !== it).map(x => (q.ansL === 'de' ? x.tr : x.term)).join('')]);
+    const on = new Map(g.path.map((k, i) => [k, i]));
+    q.grid = g.n; q.pool = g.cells.map((t, k) => ({ t, i: on.get(k) ?? -1 }));
+    return;
+  }
   const p = q.toks.map((t, i) => ({ t, i }));
   if ((it.level || 0) >= 3) {
     if (q.letters) {
@@ -174,6 +182,14 @@ function easier() {
   const q = R.q; q.mode = 'build'; fillBuild(q);
   Object.assign(R, { built: [] }); saveRun(); bump();
 }
+/** Switch the current letter question between tiles and the letter grid (no penalty). */
+function setGrid(on: boolean) {
+  if (!R || !R.q || R.answered) return;
+  const q = R.q; q.mode = 'build'; fillBuild(q, on);
+  Object.assign(R, { built: [] }); saveRun(); bump();
+}
+/** Traced cells spell the solution (case does not matter in the grid). */
+const traced = (q: Q, built: number[]) => built.map(k => q.pool![k].t).join('').toLowerCase() === q.ans.trim().toLowerCase();
 function next(render = true) {
   if (!R) return;
   if (R.over || (R.review && !R.queue.length && (R.q || R.n > 0))) { finish(true); return; }
@@ -411,9 +427,39 @@ const tapped = () => { if (lpFired) { lpFired = false; return false; } return tr
 
 /** Short task instruction, read aloud on request in the reading-help mode. */
 const instruction = (q: Q, lang: Lang) => q.mode === 'listen' ? 'Was bedeutet das?' : q.mode === 'mc' ? 'Wähle die richtige Antwort.' : q.mode === 'flash' ? 'Dreh die Karte um und sag, ob du es gewusst hast.'
-  : q.mode === 'build' ? (q.letters ? 'Baue das Wort aus den Buchstaben auf.' : 'Baue den Satz auf ' + LANGN[lang] + '.') : q.it.kind === 'sentence' ? 'Schreibe den Satz auf ' + LANGN[lang] + '.' : 'Schreibe das Wort auf ' + LANGN[q.ansL === 'de' ? 'de' : lang] + '.';
+  : q.mode === 'build' ? (q.grid ? 'Fahre das Wort im Gitter nach: tippe die Buchstaben der Reihe nach an.' : q.letters ? 'Baue das Wort aus den Buchstaben auf.' : 'Baue den Satz auf ' + LANGN[lang] + '.') : q.it.kind === 'sentence' ? 'Schreibe den Satz auf ' + LANGN[lang] + '.' : 'Schreibe das Wort auf ' + LANGN[q.ansL === 'de' ? 'de' : lang] + '.';
 
 /** Solution with the differing letters marked (not red: a hint, not a punishment). */
+/** Letter grid: drag (or tap one cell after the other) through neighbouring letters to trace the solution. */
+function GridBoard({ q, r }: { q: Q; r: RunState }) {
+  const n = q.grid!, ref = useRef<HTMLDivElement>(null), drag = useRef(false), back = useRef(false);
+  const sol = r.answered && r.res === 'no' ? q.pool!.map((p, k) => ({ i: p.i, k })).filter(x => x.i >= 0).sort((a, b) => a.i - b.i).map(x => x.k) : null;   // wrong: show the hidden path
+  const cellAt = (x: number, y: number) => { const el = document.elementFromPoint(x, y) as HTMLElement | null; const b = el && el.closest('[data-k]') as HTMLElement | null; return b && ref.current?.contains(b) ? Number(b.dataset.k) : -1; };
+  const touch = (k: number, fromDrag: boolean) => {
+    if (r.answered || k < 0) return;
+    const t = r.built, last = t[t.length - 1];
+    if (k === last) { if (!fromDrag) back.current = true; return; }                          // tap the last cell again (on release): take it back
+    if (t.length > 1 && k === t[t.length - 2]) { t.pop(); bump(); return; }          // moving back along the path: take the last cell back
+    if (canAdd(t, k, n)) { back.current = false; t.push(k); bump(); }
+  };
+  const pt = (k: number) => ({ x: (k % n) + .5, y: Math.floor(k / n) + .5 });
+  return <>
+    <div className="built" id="built" aria-live="polite">{r.built.map((k, j) => <span key={j} className="tok l" lang={q.ansL}>{q.pool![k].t}</span>)}</div>
+    <div className="gridwrap">
+      <div ref={ref} className="lgrid" id="lgrid" role="group" aria-label="Buchstaben-Gitter: tippe die Buchstaben der Reihe nach an, Nachbarn auch schräg" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
+        onPointerDown={e => { const k = cellAt(e.clientX, e.clientY); if (k >= 0) { drag.current = true; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); touch(k, false); } }}
+        onPointerMove={e => { if (drag.current) touch(cellAt(e.clientX, e.clientY), true); }}
+        onPointerUp={() => { drag.current = false; if (back.current) { back.current = false; r.built.pop(); bump(); } }} onPointerCancel={() => { drag.current = false; back.current = false; }}>
+        {q.pool!.map((p, k) => <button key={k} type="button" data-k={k} className={'gc' + (r.built.includes(k) ? ' on' : '') + (r.built[r.built.length - 1] === k ? ' cur' : '') + (sol && sol.includes(k) ? ' sol' : '')} disabled={r.answered}
+          lang={q.ansL} aria-pressed={r.built.includes(k)} onClick={e => { if (e.detail === 0) touch(k, false); }}>{p.t}</button>)}
+        {((sol || r.built).length > 1) && <svg className="gline" viewBox={`0 0 ${n} ${n}`} aria-hidden="true"><polyline points={(sol || r.built).map(k => { const c = pt(k); return c.x + ',' + c.y; }).join(' ')} /></svg>}
+      </div>
+    </div>
+    <div className="acts"><button type="button" className="btn ghost sm" id="gridclr" disabled={r.answered || !r.built.length} onClick={() => { r.built.length = 0; bump(); }}>Neu ansetzen</button>
+      <button type="button" className="btn ghost sm" id="gridtog" disabled={r.answered} onClick={() => setGrid(false)}>Mit Kacheln bauen</button>
+      <button className="btn" id="bc" disabled={r.answered || r.built.length < 1} onClick={() => answer(traced(q, r.built) ? 'ok' : 'no')}>Prüfen</button></div>
+  </>;
+}
 function Marked({ ans, typed }: { ans: string; typed: string }) {
   const m = typed.trim() ? markDiff(typed, ans) : null;
   if (!m) return <>{ans}</>;
@@ -513,7 +559,7 @@ export function Run() {
     {r.paused ? <section className="card pausec" id="pausecard"><h2>Pause</h2><p className="note">Die Uhr steht. Weiter, wenn du bereit bist.</p><button className="btn big" onClick={resume}>Weiter</button></section> : <>
     {!lrsOn('noPercent') && <div className="meta"><span>{r.streak >= 3 ? r.streak + ' richtig in Folge' : ''}</span><span>Diese Runde: +<b id="rpts">{r.pts}</b></span></div>}
     {q.intro ? <IntroCard q={q} lang={r.lang} last={r.over} /> : <section className="card qcard" id="q" data-neu={q.neu ? '1' : undefined}>
-      <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.letters ? 'Buchstaben' : MODES[q.mode]}{q.mode === 'build' ? (q.letters ? ' · bau das Wort aus Buchstaben auf' : ' · bau den Satz auf ' + LANGN[r.lang]) : ''}
+      <div className="mode">{r.kind === 'spell' ? 'Schreibweise üben' : q.letters ? 'Buchstaben' : MODES[q.mode]}{q.mode === 'build' ? (q.grid ? ' · fahre das Wort im Gitter nach' : q.letters ? ' · bau das Wort aus Buchstaben auf' : ' · bau den Satz auf ' + LANGN[r.lang]) : ''}
         {lrsOn('readAll') && <SpeakBtn t={instruction(q, r.lang)} l="de" label="Aufgabe vorlesen" />}</div>
       {r.kind === 'spell' && !r.flipped && <div className="look">
         <div className="ask" lang={q.ansL}><span>{q.ans}</span><SpeakBtn t={q.ans} l={q.ansL} /></div>
@@ -548,6 +594,7 @@ export function Run() {
           <button className="btn" disabled={r.answered}>Prüfen</button>
         </form>
         {store.get().settings.lrs.on && r.kind !== 'spell' && !q.neu && !r.answered && <button type="button" className="btn ghost sm" id="easier" onClick={easier}>Leichter machen (Buchstaben)</button>}
+        {r.kind !== 'spell' && !q.neu && !r.answered && q.it.kind === 'word' && gridOk(q.ans.trim()) && <button type="button" className="btn ghost sm" id="gridgo" onClick={() => setGrid(true)}>Im Buchstaben-Gitter nachfahren</button>}
         {q.ansL === 'fr' && <div className="acc">{[...(lrsOn('readable') && !moreAcc ? 'éèàç' : 'éèêàâçôîûùœ')].map(c => <button key={c} type="button" disabled={r.answered} onClick={() => {
           const el = tiRef.current; if (!el) return;
           const s = el.selectionStart ?? typed.length, e2 = el.selectionEnd ?? s;
@@ -556,12 +603,14 @@ export function Run() {
         }}>{c}</button>)}{lrsOn('readable') && !moreAcc && <button type="button" className="more" disabled={r.answered} onClick={() => setMoreAcc(true)}>mehr</button>}</div>}
       </>}
 
-      {q.mode === 'build' && q.pool && <>
+      {q.mode === 'build' && q.pool && q.grid && <GridBoard q={q} r={r} />}
+      {q.mode === 'build' && q.pool && !q.grid && <>
         <div className="built" id="built">{r.built.map((k, j) =>
           <button key={j} className={'tok' + (q.letters ? ' l' : '')} disabled={r.answered} lang={q.ansL} {...lp(q.pool![k].t, q.ansL)} onClick={() => { if (tapped()) { r.built.splice(j, 1); bump(); } }}>{q.pool![k].t}</button>)}</div>
         <div className="pool" id="pool">{q.pool.map((p, k) =>
           <button key={k} className={'tok' + (q.letters ? ' l' : '') + (r.built.includes(k) ? ' used' : '')} disabled={r.answered} tabIndex={r.built.includes(k) ? -1 : 0}
             lang={q.ansL} {...lp(p.t, q.ansL)} onClick={() => { if (tapped() && !r.built.includes(k)) { r.built.push(k); bump(); } }}>{p.t}</button>)}</div>
+        {q.letters && !r.answered && gridOk(q.ans.trim()) && <button type="button" className="btn ghost sm" id="gridtog" onClick={() => setGrid(true)}>Als Gitter nachfahren</button>}
         <div className="acts"><button className="btn" id="bc" disabled={r.answered || r.built.length < q.toks!.length}
           onClick={() => answer(r.built.map(k => q.pool![k].t).join(q.letters ? '' : ' ') === q.toks!.join(q.letters ? '' : ' ') ? 'ok' : 'no')}>Prüfen</button></div>
       </>}

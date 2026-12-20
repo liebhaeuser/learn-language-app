@@ -358,3 +358,15 @@ body[data-view=run] .toast.on{transform:translateY(0)}
 #main:focus{outline:none}
 .wl li.editrow{display:block}.editform{flex-wrap:wrap}.editform input,.editform select{flex:1 1 100%;min-height:48px}.editform select{border:0;border-radius:14px;padding:0 12px;background:var(--paper2);color:var(--ink);font:inherit;box-shadow:inset 0 0 0 1px var(--line)}
 .wsearch{margin:0 0 12px}.wsearch input{width:100%;font:inherit;font-size:17px;padding:12px 16px;border:0;border-radius:16px;min-height:48px;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* letter grid (trace the word) */
+.gridwrap{display:flex;justify-content:center;margin:14px 0}
+.lgrid{position:relative;display:grid;gap:6px;width:min(100%,340px);touch-action:none;user-select:none;-webkit-user-select:none}
+.gc{border:0;border-radius:12px;aspect-ratio:1;min-height:44px;background:var(--paper);color:var(--ink);font-weight:700;font-size:1.25rem;text-transform:uppercase;cursor:pointer;box-shadow:inset 0 0 0 1px var(--line);position:relative;z-index:1}
+.gc.on{background:var(--fill);color:#fff;box-shadow:none}
+.gc.cur{outline:3px solid var(--ink);outline-offset:1px}
+.gline{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.gline polyline{fill:none;stroke:var(--fill);stroke-opacity:.45;stroke-width:.22;stroke-linecap:round;stroke-linejoin:round}
+.built .tok.l{text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){.gc{transition:none}}
+.gc.sol{box-shadow:inset 0 0 0 3px var(--ok)}

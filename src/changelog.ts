@@ -3,6 +3,12 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.35', date: '2026-12-20', title: 'Wort im Buchstaben-Gitter nachfahren', items: [
+    'Neu: Bei einer Eintipp-Aufgabe mit einem einzelnen Wort gibt es den Knopf „Im Buchstaben-Gitter nachfahren“. Das Wort ist im Gitter versteckt, du fährst es Buchstabe für Buchstabe nach. Benachbarte Felder zählen auch schräg.',
+    'Du kannst mit dem Finger wischen oder die Felder der Reihe nach antippen. Ein erneutes Antippen des letzten Feldes nimmt es zurück, „Neu ansetzen“ löscht den ganzen Weg.',
+    'War der Weg falsch, zeigt das Gitter den richtigen. Es gibt dafür wie bei den Buchstaben-Kacheln bis zu 12 Punkte.',
+    'Bei den Buchstaben-Kacheln gibt es den Knopf „Als Gitter nachfahren“, im Gitter „Mit Kacheln bauen“.'
+  ] },
   { v: '0.3.34', date: '2026-12-10', title: '„Ich hatte recht“ nur bei ähnlichen Antworten', items: [
     'Der Knopf „Ich hatte recht“ erscheint nur noch, wenn deine Antwort der Lösung ähnlich ist (zum Beispiel ein anderes Wort mit gleicher Bedeutung). Bei einer zufälligen Eingabe wie „x“ gibt es ihn nicht mehr.',
     'Es gibt weiterhin keine Punkte dafür, und das Wort zählt nicht als Fehler.'
