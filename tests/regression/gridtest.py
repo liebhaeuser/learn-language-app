@@ -34,7 +34,7 @@ async def to_grid(pg):
     cells = [((await pg.locator('.gc').nth(k).text_content()) or '').lower() for k in range(await pg.locator('.gc').count())]
     n = int(len(cells) ** .5 + .5)
     return sol, cells, n
-async def m():
+async def m0():
     async with async_playwright() as p:
         b = await p.chromium.launch(**LAUNCH)
         ctx, pg, errs = await newpage(b, lrs=False)
@@ -84,4 +84,10 @@ async def m():
         ok('Z keine JS-Fehler', not errs, errs[:2])
         await b.close()
     print('\n'.join(res))
+async def m():
+    try: await m0()
+    except Exception as e:
+        import traceback
+        ok('Abbruch', False, (str(e).replace('\n', ' | ')[:700] + ' @ ' + ' <- '.join(f'{f.name}:{f.lineno}' for f in traceback.extract_tb(e.__traceback__)[::-1][:3])))
+        print('\n'.join(res))
 asyncio.run(m())
