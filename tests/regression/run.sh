@@ -47,6 +47,7 @@ node "$HERE/scanparse.mjs" >/dev/null || bad+=("scanparse")
 node "$HERE/speaktext.mjs" >/dev/null || bad+=("speaktext")
 node --test "$HERE/mixtest.mjs" >/dev/null 2>&1 || bad+=("mixtest")
 node "$HERE/gametext.mjs" >/dev/null || bad+=("gametext")
+node "$HERE/textcheck.mjs" >/dev/null || bad+=("textcheck")
 
 echo "----"; echo "$((total - total_fail))/$total checks passed"
 [ ${#bad[@]} -eq 0 ] || { echo "Problems in: ${bad[*]}"; exit 1; }

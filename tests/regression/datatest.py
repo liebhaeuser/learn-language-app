@@ -17,7 +17,8 @@ async def m():
         await pg.wait_for_timeout(600)
         cur = await pg.evaluate(IDB_GET, 'data'); cor = await pg.evaluate(IDB_GET, 'data-corrupt')
         ok('D2 Daten unverändert, Kopie aufgehoben', cur and cur.get('marker') == 7 and cor and cor.get('marker') == 7, str(cur)[:80])
-        await pg.click('#healthbar button:has-text("Trotzdem")'); await pg.wait_for_timeout(600)
+        await pg.click('#healthbar button:has-text("Trotzdem")'); await pg.wait_for_timeout(200)
+        await pg.click('.modal button:has-text("Daten löschen")'); await pg.wait_for_timeout(600)
         ok('D3 „Trotzdem neu starten“ blendet das Banner aus', await pg.locator('#healthbar').count() == 0)
         # D4 backup reminder when words were practised and no backup exists
         good['backup'] = None; n = 0

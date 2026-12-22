@@ -164,18 +164,22 @@ let chain: Promise<void> = Promise.resolve();
 let lastSaid = '';
 export const getLastSaid = () => lastSaid;
 const warned = new Set<string>();
+/** Counts interrupting speak() calls: an older request that is still being generated must not play afterwards. */
+let sayGen = 0;
 
-function play(raw: string, l: SpeakLang, slow: boolean): Promise<void> {
+function play(raw: string, l: SpeakLang, slow: boolean, gen: number): Promise<void> {
   const text = spokenText(raw, l);
   return new Promise<void>(res => {
     let done = false;
     const fin = () => { if (!done) { done = true; res(); } };
     (async () => {
+      if (gen !== sayGen) return fin();
       const set = store.get().settings;
       const rate = slow ? (set.slow ? 0.55 : 0.68) : (set.slow ? 0.8 : 1);
       let blob: Blob | null = null;
       speaking++;
       try { blob = await piperWav(text, l); } catch { blob = null; } finally { speaking--; }
+      if (gen !== sayGen) return fin();
       if (blob) {
         const a = new Audio(URL.createObjectURL(blob));
         a.playbackRate = rate;
@@ -207,8 +211,8 @@ export function speak(text: string, l: SpeakLang, o: { slow?: boolean; queue?: b
   if (!o.queue) {
     current?.stop(); current = null;
     try { window.speechSynthesis?.cancel(); } catch { /* egal */ }
-    chain = play(text, l, !!o.slow);
-  } else chain = chain.then(() => play(text, l, !!o.slow));
+    chain = play(text, l, !!o.slow, ++sayGen);
+  } else { const gen = sayGen; chain = chain.then(() => play(text, l, !!o.slow, gen)); }
   return chain;
 }
 export function initSpeech() {

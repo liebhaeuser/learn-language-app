@@ -3,6 +3,14 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.37', date: '2026-12-22', title: 'Fehler behoben', items: [
+    'Bei Sätzen zählt nur noch der ganze Satz, nicht schon ein Teil bis zum Komma.',
+    '„une“ statt „la“ oder „ein“ statt „der“ zählt jetzt als „fast richtig“.',
+    'Nach dem Neuladen behält die Lerneinheit Timebox-Bonus und Punktegrenzen.',
+    '„Trotzdem neu starten“ fragt jetzt nach, bevor Daten überschrieben werden. Ein voller Speicher wird zuverlässiger gemeldet.',
+    'Vorlesen: Ein altes Wort kommt nicht mehr nach dem neuen.',
+    'Kleinigkeiten beim Buchstaben-Gitter und beim Vokabel-Elfmeter.'
+  ] },
   { v: '0.3.36', date: '2026-12-22', title: 'Buchstaben-Gitter ohne schräge Wege', items: [
     'Im Buchstaben-Gitter fährst du das Wort jetzt nur noch waagrecht und senkrecht nach, nicht mehr schräg.',
     'Bei langen Wörtern verschiebt sich das Gitter beim Wischen nicht mehr.'

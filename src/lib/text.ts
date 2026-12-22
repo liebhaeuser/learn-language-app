@@ -47,10 +47,14 @@ const expand = (s: string) => {
 const translit = (s: string) => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   // British and American spelling count the same (colour/color, apologise/apologize, centre/center, travelled/traveled)
   .replace(/(b|ol|av|on|um|ig|ap|avi)our/g, '$1or').replace(/is(e|ed|es|ing|ation)\b/g, 'iz$1').replace(/ys(e|ed|es|ing)\b/g, 'yz$1').replace(/tre\b/g, 'ter').replace(/ll(ed|ing|er)\b/g, 'l$1');
-/** All accepted spellings of an answer: alternatives split at , ; /, with and without the parts in brackets. */
+/** A whole sentence: starts with a capital, has several words and ends like a sentence (not with a dictionary abbreviation). */
+const wholeSentence = (s: string) => /^\P{L}*\p{Lu}/u.test(s) && /\s/.test(s.trim()) && /[.?!]["»“”)]*\s*$/.test(s) && !/\b(etw|jdm|jdn|jds|sth|sb|etc|usw)\.\s*$/i.test(s);
+/** Alternatives of an answer. Words split at , ; / - in a sentence the comma belongs to the sentence, only " / " separates. */
+export const alternatives = (ans: string) => ans.split(wholeSentence(ans) ? /\s+\/\s+/ : /\s*[,;/]\s*/);
+/** All accepted spellings of an answer: every alternative, with and without the parts in brackets. */
 export function variants(ans: string): string[] {
   const out = new Set<string>();
-  for (const a of [ans, ...ans.split(/\s*[,;/]\s*/)]) {
+  for (const a of [ans, ...alternatives(ans)]) {
     for (const x of [a.replace(/[()]/g, ''), a.replace(/\([^)]*\)/g, '')]) {
       const v = norm(expand(x)); if (v) out.add(v);
       if (v.startsWith('to ')) out.add(v.slice(3));   // "to" in front of English verbs is optional
@@ -60,6 +64,9 @@ export function variants(ans: string): string[] {
 }
 
 export type CheckResult = 'ok' | 'almost' | 'no';
+/** Definite and indefinite article of the same gender and number: not a gender mistake. */
+const SAME_GENDER = ['le un', 'la une', "l' un", "l' une", 'les des', 'der ein', 'das ein', 'die eine', 'den einen'];
+const sameGender = (a: string, b: string) => SAME_GENDER.includes(a + ' ' + b) || SAME_GENDER.includes(b + ' ' + a);
 /** Checks a typed answer: correct, almost (accents, article, one typo) or wrong. */
 export function check(input: string, ans: string): CheckResult {
   const v = norm(expand(input));
@@ -70,7 +77,7 @@ export function check(input: string, ans: string): CheckResult {
   const art = (s: string) => flat(s).replace(ART, '');
   const artOf = (s: string) => { const m = flat(s).match(ART); return m ? (m[1] || m[2]) : ''; };
   // a different article with the same noun is a gender mistake (la chat, die Hund): wrong
-  if (opts.some(o => artOf(o) && artOf(v) && artOf(o) !== artOf(v) && art(o) === art(v) && !['the', 'a', 'an', 'to'].includes(artOf(o)))) return 'no';
+  if (opts.some(o => artOf(o) && artOf(v) && artOf(o) !== artOf(v) && !sameGender(artOf(o), artOf(v)) && art(o) === art(v) && !['the', 'a', 'an', 'to'].includes(artOf(o)))) return 'no';
   if (opts.some(o => flat(o) === flat(v) || art(o) === art(v) || (o.length > 4 && dlev(flat(o), flat(v)) <= (o.length > 9 ? 2 : 1)))) return 'almost';
   return 'no';
 }
@@ -134,7 +141,7 @@ export function checkLenient(input: string, ans: string, lang: string, others: s
   if (!own.has(B.word) && others.some(x => variants(x).some(y => splitArt(y).word === B.word))) return 'no';
   for (const A of opts) {
     if (A.word !== B.word) continue;
-    if (A.art && B.art && A.art !== B.art && GENDER[A.art] && GENDER[B.art] && GENDER[A.art] !== GENDER[B.art]) return 'article';
+    if (A.art && B.art && A.art !== B.art && !sameGender(A.art, B.art) && GENDER[A.art] && GENDER[B.art] && GENDER[A.art] !== GENDER[B.art]) return 'article';
     return 'spelling';
   }
   const close = (a: string, b: string) => a === b || (a.length >= 3 && (dlev(a, b) <= Math.max(1, Math.floor(a.length / 4)) || dlev(soundKey(a, lang), soundKey(b, lang)) <= 1));
@@ -156,7 +163,7 @@ export function checkLenient(input: string, ans: string, lang: string, others: s
 type Marks = { segs: { t: string; bad: boolean }[]; hint?: string };
 export function markDiff(typed: string, ans: string): Marks | null {
   if (check(typed, ans) === 'ok') return null;   // accepted spelling (ss for ß, other alternative ...): nothing to mark
-  const alts = ans.split(/\s*[,;/]\s*/).filter(Boolean);
+  const alts = alternatives(ans).filter(Boolean);
   if (alts.length > 1) {   // alternatives: compare with the closest one
     const x = typed.trim().toLowerCase();
     ans = alts.reduce((best, a) => (dlev(a.toLowerCase(), x) < dlev(best.toLowerCase(), x) ? a : best));

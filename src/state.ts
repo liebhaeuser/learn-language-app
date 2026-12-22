@@ -155,8 +155,11 @@ const setHealth = (p: Partial<Health>) => { health = { ...health, ...p }; hsubs.
 export function useHealth(): Health {
   return useSyncExternalStore(f => { hsubs.add(f); return () => hsubs.delete(f); }, () => health);
 }
-/** After a load problem: continue with empty data anyway (the unreadable data stay in the browser as "data-corrupt"). */
-export function startFresh() { setHealth({ load: '' }); store.update(() => {}); }
+/** After a load problem: continue with empty data anyway (whatever can still be read is kept in the browser as "data-corrupt"). */
+export async function startFresh() {
+  try { const old = await kvLoad('data'); if (old !== undefined) await kvSet('data-corrupt', old); } catch { /* still unreadable */ }
+  setHealth({ load: '' }); store.update(() => {});
+}
 
 /** Replace everything with the data of a backup file and write it at once (a quick reload must not lose it). */
 export function replaceAll(d: Data) {

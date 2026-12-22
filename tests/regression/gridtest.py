@@ -79,6 +79,11 @@ async def m0():
             await pg.locator('.gc').nth(diag).click(); await pg.wait_for_timeout(60)
             ok('G7b schräges Feld wird nicht angehängt', await pg.locator('.gc.on').count() == before, await pg.locator('.gc.on').count())
         await pg.click('#gridclr'); await pg.wait_for_timeout(80)
+        # keyboard: Enter on the last cell takes it back
+        for k in path[:2]: await pg.locator('.gc').nth(k).press('Enter'); await pg.wait_for_timeout(40)
+        await pg.locator('.gc').nth(path[1]).press('Enter'); await pg.wait_for_timeout(60)
+        ok('G7c Tastatur nimmt das letzte Feld zurück', await pg.locator('.gc.on').count() == 1, await pg.locator('.gc.on').count())
+        await pg.click('#gridclr'); await pg.wait_for_timeout(80)
         ok('G8 Neu ansetzen leert den Weg', await pg.locator('.gc.on').count() == 0)
         # wrong trace: one cell off the path, then check -> wrong, hidden path shown
         await pg.locator('.gc').nth(path[1]).click(); await pg.wait_for_timeout(40); await pg.click('#bc'); await pg.wait_for_timeout(250)

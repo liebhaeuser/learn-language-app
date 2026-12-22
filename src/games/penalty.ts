@@ -312,7 +312,7 @@ export function runPenalty(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
         arms.forEach((a, i) => { const sg = i ? 1 : -1; a.rotation.z = sg * (0.5 + 2.4 * e); });
       }
     }
-    if (swipeHint.isConnected) { const b = scr(ballStart); swipeHint.style.left = b.x - st.ren.domElement.getBoundingClientRect().left + 'px'; swipeHint.style.top = b.y - st.ren.domElement.getBoundingClientRect().top - 70 + 'px'; }
+    if (swipeHint.isConnected) { const b = scr(ballStart); swipeHint.style.left = b.x + 'px'; swipeHint.style.top = b.y - 70 + 'px'; }
     for (const m of conf.slice()) {
       const u = m.userData; u.life -= dt; u.v.y -= 6 * dt; m.position.addScaledVector(u.v, dt); m.rotation.z += u.s * dt; m.rotation.x += u.s * 0.5 * dt;
       (m.material as import('three').MeshBasicMaterial).opacity = Math.min(1, u.life * 2);

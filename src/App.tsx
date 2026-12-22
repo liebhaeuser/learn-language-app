@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { startFresh, useData, useHealth } from './state';
 import { saveBackup } from './lib/backup';
-import { askSig, go, toast, initNav, plusSig, toastSig, updateSig, viewSig, type View } from './ui';
+import { ask, askSig, go, toast, initNav, plusSig, toastSig, updateSig, viewSig, type View } from './ui';
 import * as I from './icons';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
@@ -15,6 +15,9 @@ import { Books } from './screens/Books';
 import { News } from './screens/News';
 import { More } from './screens/More';
 import { Path } from './screens/Path';
+
+/** Starting over overwrites what is stored, so ask first. */
+const confirmFresh = () => ask('Wirklich neu starten? Die gespeicherten Vokabeln und Punkte auf diesem Gerät werden dabei überschrieben.', 'Daten löschen', () => void startFresh());
 
 type Tab = [View, string, () => JSX.Element];
 /** Compact layout (older learners): today, path, games, words, more. Simple layout (children): start, games, my way. */
@@ -93,8 +96,8 @@ export function App() {
       </div>
     </div></header>
     {(hl.load || hl.saveFailed || hl.otherTab) && <div className="healthbar" role="alert" id="healthbar" inert={a ? true : undefined}>
-      {hl.load === 'io' && <><span>Die gespeicherten Daten konnten nicht gelesen werden. Es wird nichts überschrieben.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button><button className="btn sm ghost" onClick={startFresh}>Trotzdem neu starten</button></>}
-      {hl.load === 'invalid' && <><span>Die gespeicherten Daten sind beschädigt. Eine Kopie wurde aufgehoben. Es wird nichts überschrieben.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button><button className="btn sm ghost" onClick={startFresh}>Trotzdem neu starten</button></>}
+      {hl.load === 'io' && <><span>Die gespeicherten Daten konnten nicht gelesen werden. Es wird nichts überschrieben.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button><button className="btn sm ghost" onClick={confirmFresh}>Trotzdem neu starten</button></>}
+      {hl.load === 'invalid' && <><span>Die gespeicherten Daten sind beschädigt. Eine Kopie wurde aufgehoben. Es wird nichts überschrieben.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button><button className="btn sm ghost" onClick={confirmFresh}>Trotzdem neu starten</button></>}
       {!hl.load && hl.saveFailed && <><span>Speichern hat nicht geklappt. Bitte jetzt eine Sicherung speichern.</span><button className="btn sm" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button></>}
       {!hl.load && !hl.saveFailed && hl.otherTab && <><span>Die App ist noch in einem anderen Fenster offen. Lade neu, damit nichts überschrieben wird.</span><button className="btn sm" onClick={() => location.reload()}>Neu laden</button></>}
     </div>}

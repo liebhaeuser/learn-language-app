@@ -49,7 +49,7 @@ function saveRun() {
     localStorage.setItem(RKEY, JSON.stringify({
       bookId: R.bookId, pool: R.pool.map(i => i.id), mode: R.mode, dir: R.dir, total: R.total, end: R.end, review: R.review,
       queue: R.queue.map(i => i.id), qTotal: R.qTotal, n: R.n, ok: R.ok, streak: R.streak, best: R.best, pts: R.pts,
-      wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null, mixR: R.mixR, shown: R.shown,
+      wrong: R.wrong.map(i => i.id), answered: R.answered, over: R.over, kind: R.kind, limit: R.limit, left: R.paused ? R.end - R.paused : null, mixR: R.mixR, shown: R.shown, tf: R.tf, again: R.again, flashPts: R.flashPts, bonusN: R.bonusN, cn: R.cn, quick: R.quick,
       q: q ? { id: q.it.id, neu: q.neu, intro: q.intro, quick: q.quick, mode: q.mode, ask: q.ask, askL: q.askL, ans: q.ans, ansL: q.ansL, opts: q.opts, toks: q.toks, pool: q.pool, letters: q.letters, grid: q.grid } : null
     }));
   } catch { /* privat-Modus o. Ä. */ }
@@ -71,13 +71,21 @@ function resumeRun2(): boolean {
   if (!pool.length) { clearRun(); return false; }
   R = { bookId: b.id, lang: b.lang, pool, all: items(b).filter(i => !i.optional), mode: d.mode, dir: d.dir, total: d.total, end: d.end, review: !!d.review,
     queue: get(d.queue), qTotal: d.qTotal || 0, n: d.n || 0, ok: d.ok || 0, streak: d.streak || 0, best: d.best || 0, pts: d.pts || 0, wrong: get(d.wrong),
-    q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null, kind: d.kind, limit: d.limit, mixR: d.mixR, shown: d.shown };
+    q: null, answered: false, res: null, over: false, prev: null, flipped: false, built: [], chosen: null, kind: d.kind, limit: d.limit, mixR: d.mixR, shown: d.shown, tf: d.tf, again: d.again, flashPts: d.flashPts, bonusN: d.bonusN, cn: d.cn, quick: d.quick };
   if (d.left != null) { R.paused = Date.now(); R.end = R.paused + d.left; }
   if (R.limit && R.n >= R.limit) R.over = true;
   // the last question was already answered when the app closed: show the result instead of asking again
   if (d.answered && (R.over || (R.review && !R.queue.length))) { finish(true); return false; }
   const it = d.q && !d.answered && byId.get(d.q.id);
-  if (it) { R.q = { ...d.q, it }; R.prev = it; } else next(false);
+  if (it) {
+    R.q = { ...d.q, it }; R.prev = it;
+    // a grid saved by an older version may hide a diagonal path: build it again
+    const g = R.q!.grid;
+    if (g && R.q!.pool) {
+      const path = R.q!.pool.map((p, k) => ({ i: p.i, k })).filter(x => x.i >= 0).sort((x, y) => x.i - y.i).map(x => x.k);
+      if (path.some((k, i) => i > 0 && !canAdd(path.slice(0, i), k, g))) fillBuild(R.q!, true);
+    }
+  } else next(false);
   return true;
 }
 
@@ -451,7 +459,7 @@ function GridBoard({ q, r }: { q: Q; r: RunState }) {
         onPointerMove={e => { if (drag.current) touch(cellAt(e.clientX, e.clientY), true); }}
         onPointerUp={() => { drag.current = false; if (back.current) { back.current = false; r.built.pop(); bump(); } }} onPointerCancel={() => { drag.current = false; back.current = false; }}>
         {q.pool!.map((p, k) => <button key={k} type="button" data-k={k} className={'gc' + (r.built.includes(k) ? ' on' : '') + (r.built[r.built.length - 1] === k ? ' cur' : '') + (sol && sol.includes(k) ? ' sol' : '')} disabled={r.answered}
-          lang={q.ansL} aria-pressed={r.built.includes(k)} onClick={e => { if (e.detail === 0) touch(k, false); }}>{p.t}</button>)}
+          lang={q.ansL} aria-pressed={r.built.includes(k)} onClick={e => { if (e.detail !== 0) return; touch(k, false); if (back.current) { back.current = false; r.built.pop(); bump(); } }}>{p.t}</button>)}
         {((sol || r.built).length > 1) && <svg className="gline" viewBox={`0 0 ${n} ${n}`} aria-hidden="true"><polyline points={(sol || r.built).map(k => { const c = pt(k); return c.x + ',' + c.y; }).join(' ')} /></svg>}
       </div>
     </div>

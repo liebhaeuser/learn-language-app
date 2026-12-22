@@ -27,8 +27,9 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
   return new Promise((res, rej) => {
     const t = d.transaction(store, mode);
     const q = fn(t.objectStore(store));
-    q.onsuccess = () => res(q.result);
-    q.onerror = () => rej(q.error);
+    // only a completed transaction is stored: a full disk can still abort it after the request succeeded
+    t.oncomplete = () => res(q.result);
+    t.onabort = t.onerror = () => rej(t.error || q.error);
   });
 }
 /** Read that reports errors (rejects) – used for the app data, so a failed read is never mistaken for "empty". */
