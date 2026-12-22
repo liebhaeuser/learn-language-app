@@ -444,9 +444,9 @@ function GridBoard({ q, r }: { q: Q; r: RunState }) {
   };
   const pt = (k: number) => ({ x: (k % n) + .5, y: Math.floor(k / n) + .5 });
   return <>
-    <div className="built" id="built" aria-live="polite">{r.built.map((k, j) => <span key={j} className="tok l" lang={q.ansL}>{q.pool![k].t}</span>)}</div>
+    <div className="built trace" id="built" aria-live="polite">{r.built.map((k, j) => <span key={j} className="tok l" lang={q.ansL}>{q.pool![k].t}</span>)}</div>
     <div className="gridwrap">
-      <div ref={ref} className="lgrid" id="lgrid" role="group" aria-label="Buchstaben-Gitter: tippe die Buchstaben der Reihe nach an, Nachbarn auch schräg" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
+      <div ref={ref} className="lgrid" id="lgrid" role="group" aria-label="Buchstaben-Gitter: tippe die Buchstaben der Reihe nach an, nur waagrecht oder senkrecht" style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
         onPointerDown={e => { const k = cellAt(e.clientX, e.clientY); if (k >= 0) { drag.current = true; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); touch(k, false); } }}
         onPointerMove={e => { if (drag.current) touch(cellAt(e.clientX, e.clientY), true); }}
         onPointerUp={() => { drag.current = false; if (back.current) { back.current = false; r.built.pop(); bump(); } }} onPointerCancel={() => { drag.current = false; back.current = false; }}>

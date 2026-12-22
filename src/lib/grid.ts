@@ -1,4 +1,4 @@
-/** Letter grid for "trace the word": the solution is hidden as a path of neighbouring cells (diagonals too, no cell twice). */
+/** Letter grid for "trace the word": the solution is hidden as a path of neighbouring cells (horizontal and vertical only, no cell twice). */
 export interface Grid { n: number; cells: string[]; path: number[] }
 
 /** Grid side for a word: 4x4 up to 5 letters, 5x5 up to 9, else 6x6. */
@@ -7,13 +7,12 @@ export const gridSize = (len: number) => (len <= 5 ? 4 : len <= 9 ? 5 : 6);
 /** Words that fit a grid: single words of 3 to 12 letters. */
 export const gridOk = (word: string) => { const l = [...word].length; return l >= 3 && l <= 12 && !/\s/.test(word); };
 
-const near = (a: number, b: number, n: number) => a !== b && Math.abs(((a / n) | 0) - ((b / n) | 0)) <= 1 && Math.abs((a % n) - (b % n)) <= 1;
+const near = (a: number, b: number, n: number) => Math.abs(((a / n) | 0) - ((b / n) | 0)) + Math.abs((a % n) - (b % n)) === 1;
 
 /** Cells next to `k` in a random order. */
 function around(k: number, n: number): number[] {
   const r = (k / n) | 0, c = k % n, out: number[] = [];
-  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-    if (!dr && !dc) continue;
+  for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
     const rr = r + dr, cc = c + dc;
     if (rr >= 0 && rr < n && cc >= 0 && cc < n) out.push(rr * n + cc);
   }

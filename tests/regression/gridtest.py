@@ -5,7 +5,7 @@ exec(open(os.path.join(HERE, "phase2b.py")).read().split('\nasync def main(')[0]
 IDB_GET = """k => new Promise(res => { const r = indexedDB.open('vokabeltraining'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => { res(q.result === undefined ? null : q.result); r.result.close(); }; }; })"""
 def path_for(word, cells, n):
     w = word.lower()
-    def near(a, b): return a != b and abs(a//n - b//n) <= 1 and abs(a % n - b % n) <= 1
+    def near(a, b): return abs(a//n - b//n) + abs(a % n - b % n) == 1
     def go(path):
         if len(path) == len(w): return path
         for k in range(n*n):
@@ -59,18 +59,25 @@ async def m0():
         sol, cells, n = await to_grid(pg)
         path = path_for(sol, cells, n)
         boxes = [await pg.locator('.gc').nth(k).bounding_box() for k in path]
+        await pg.evaluate('window.__sy0 = window.scrollY')
         c = lambda bx: (bx['x'] + bx['width'] / 2, bx['y'] + bx['height'] / 2)
         x, y = c(boxes[0]); await pg.mouse.move(x, y); await pg.mouse.down()
         for bx in boxes[1:]:
             x, y = c(bx); await pg.mouse.move(x, y, steps=4)
         await pg.mouse.up(); await pg.wait_for_timeout(100)
+        ok('G6b Gitter bleibt beim Wischen an seinem Platz', abs((await pg.locator('.gc').nth(path[0]).bounding_box())['y'] - boxes[0]['y'] - (await pg.evaluate('window.__sy0 - window.scrollY'))) < 2)
         ok('G6 Wischen durch die Felder', (((await pg.text_content('#built')) or '').strip().lower()) == sol.lower(), await pg.text_content('#built'))
         # a cell that is not a neighbour is ignored
-        far = next((k for k in range(n * n) if k not in path and not (abs(k // n - path[-1] // n) <= 1 and abs(k % n - path[-1] % n) <= 1)), None)
+        far = next((k for k in range(n * n) if k not in path and abs(k // n - path[-1] // n) + abs(k % n - path[-1] % n) != 1), None)
         before = len(path)
         if far is not None:
             await pg.locator('.gc').nth(far).click(); await pg.wait_for_timeout(60)
             ok('G7 Feld ohne Nachbarschaft wird nicht angehängt', await pg.locator('.gc.on').count() == before, await pg.locator('.gc.on').count())
+        # a diagonal neighbour is ignored as well
+        diag = next((k for k in range(n * n) if k not in path and abs(k // n - path[-1] // n) == 1 and abs(k % n - path[-1] % n) == 1), None)
+        if diag is not None:
+            await pg.locator('.gc').nth(diag).click(); await pg.wait_for_timeout(60)
+            ok('G7b schräges Feld wird nicht angehängt', await pg.locator('.gc.on').count() == before, await pg.locator('.gc.on').count())
         await pg.click('#gridclr'); await pg.wait_for_timeout(80)
         ok('G8 Neu ansetzen leert den Weg', await pg.locator('.gc.on').count() == 0)
         # wrong trace: one cell off the path, then check -> wrong, hidden path shown

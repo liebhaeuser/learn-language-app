@@ -3,6 +3,10 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.36', date: '2026-12-22', title: 'Buchstaben-Gitter ohne schräge Wege', items: [
+    'Im Buchstaben-Gitter fährst du das Wort jetzt nur noch waagrecht und senkrecht nach, nicht mehr schräg.',
+    'Bei langen Wörtern verschiebt sich das Gitter beim Wischen nicht mehr.'
+  ] },
   { v: '0.3.35', date: '2026-12-20', title: 'Wort im Buchstaben-Gitter nachfahren', items: [
     'Neu: Bei einer Eintipp-Aufgabe mit einem einzelnen Wort gibt es den Knopf „Im Buchstaben-Gitter nachfahren“. Das Wort ist im Gitter versteckt, du fährst es Buchstabe für Buchstabe nach. Benachbarte Felder zählen auch schräg.',
     'Du kannst mit dem Finger wischen oder die Felder der Reihe nach antippen. Ein erneutes Antippen des letzten Feldes nimmt es zurück, „Neu ansetzen“ löscht den ganzen Weg.',
