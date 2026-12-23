@@ -1,8 +1,6 @@
 #!/bin/bash
-# Startet einen lokalen Webserver für die Demo, erreichbar im Heimnetz (z. B. am Handy).
-# Aufruf:  ./serve.sh            -> http,  Port 8080
-#          ./serve.sh --https    -> https, Port 8443 (selbst signiertes Zertifikat)
-#          ./serve.sh [--https] PORT
+# Erzeugt das selbst signierte Zertifikat in .certs/ (für HTTPS am Handy) und sagt, wie die App gestartet wird.
+# Aufruf:  ./serve.sh --https
 cd "$(dirname "$0")" || exit 1
 ROOT="$(pwd)"
 HTTPS=0
@@ -30,30 +28,10 @@ else
 fi
 
 echo ""
-echo "Demo läuft. Am Handy (im selben WLAN) öffnen:"
-echo "  $SCHEME://${IP:-<IP-des-Rechners>}:$PORT"
-echo ""
-echo "Am Rechner selbst: $SCHEME://localhost:$PORT"
 if [ $HTTPS = 1 ]; then
-  echo ""
-  echo "Hinweis: Das Zertifikat ist selbst signiert. Der Browser warnt einmal –"
-  echo "  Chrome/Vanadium: 'Erweitert' -> 'Weiter zu ... (unsicher)'"
-  echo "  Firefox:         'Erweitert' -> 'Risiko akzeptieren und fortfahren'"
-fi
-echo "Beenden mit Ctrl+C"
-echo ""
-
-cd "$ROOT/demo" || exit 1
-if [ $HTTPS = 1 ]; then
-  exec python3 - "$PORT" "$CERTDIR/cert.pem" "$CERTDIR/key.pem" <<'PY'
-import http.server, ssl, sys
-port, cert, key = int(sys.argv[1]), sys.argv[2], sys.argv[3]
-srv = http.server.ThreadingHTTPServer(("0.0.0.0", port), http.server.SimpleHTTPRequestHandler)
-ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(cert, key)
-srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
-try: srv.serve_forever()
-except KeyboardInterrupt: pass
-PY
+  echo "Zertifikat für ${IP:-localhost} liegt in .certs/. Jetzt starten:  pnpm dev:https"
+  echo "Am Handy (selbes WLAN): https://${IP:-<IP-des-Rechners>}:5173  (Browser warnt einmal wegen des selbst signierten Zertifikats)"
 else
-  exec python3 -m http.server "$PORT" --bind 0.0.0.0
+  echo "Ohne Zertifikat:  pnpm dev   ->  http://${IP:-<IP-des-Rechners>}:5173"
+  echo "Mit HTTPS (Piper-Stimmen, Kamera, Sensoren):  ./serve.sh --https"
 fi

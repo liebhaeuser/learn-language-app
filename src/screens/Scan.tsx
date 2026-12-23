@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { book, items, LANGN, store } from '../state';
+import { book, items, LANGN, store, today } from '../state';
 import { nav, setGuard, toast } from '../ui';
 import { isSent, norm, uid } from '../lib/text';
 import { parseOCR } from '../lib/scanParse';
@@ -58,7 +58,7 @@ function apply() {
       if (term && have.has(norm(term))) { if (r.on || r.dup) dup++; continue; }
       if (!r.on || !tr) continue;
       const ex = r.ex.trim();
-      c.items.push({ id: uid(), kind: isSent(term) ? 'sentence' : 'word', term, tr, level: 0, ...(ex ? { ex } : {}) });
+      c.items.push({ id: uid(), kind: isSent(term) ? 'sentence' : 'word', term, tr, level: 0, added: today(), ...(ex ? { ex } : {}) });
       have.add(norm(term)); added.push(term); n++;
     }
   });

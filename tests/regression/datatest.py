@@ -37,11 +37,17 @@ async def m():
         pg2 = await ctx.new_page(); await pg2.goto(BASE); await pg2.wait_for_timeout(800)
         await pg2.click('.books .seg:not(.more) >> nth=1'); await pg2.wait_for_timeout(700)
         ok('D6 zweites Fenster: Hinweis im ersten', await pg.locator('#healthbar').count() == 1 and 'anderen Fenster' in await pg.inner_text('#healthbar'))
+        # D6b the warned window must not write over the newer data of the other window
+        keep = (await pg2.evaluate(IDB_GET, 'data'))['bookId']
+        await pg.click('.books .seg:not(.more) >> nth=0'); await pg.wait_for_timeout(700)
+        ok('D6b gewarntes Fenster überschreibt nichts', (await pg2.evaluate(IDB_GET, 'data'))['bookId'] == keep)
         # D7 a damaged word (no translation, term null) is repaired, not a reason to lock the data
         d2 = await pg2.evaluate(IDB_GET, 'data')
         d2['books'][0]['chapters'][0]['items'].append({'id': 'bad1', 'term': None, 'tr': 3}); d2['books'][0]['chapters'][0]['items'][0].pop('tr', None)
         await pg2.evaluate(IDB_PUT, ['data', d2]); await pg2.reload(); await pg2.wait_for_timeout(900)
         ok('D7 kleiner Schaden wird repariert, kein Warnbanner', await pg2.locator('#healthbar').count() == 0 and await pg2.locator('#todaybtn').count() == 1)
+        cor = await pg2.evaluate(IDB_GET, 'data-corrupt')
+        ok('D8 reparierte Wörter: Original als Kopie aufgehoben', cor and 'bad1' in json.dumps(cor))
         ok('Z keine JS-Fehler', not errs, errs[:2])
         await b.close()
     print('\n'.join(res))

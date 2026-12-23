@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { book, LANGN, prog, store, sureLevel, useData, type Book, type Chapter, type Item } from '../state';
+import { book, LANGN, prog, store, sureLevel, today, useData, type Book, type Chapter, type Item } from '../state';
 import { ask, nav, toast } from '../ui';
 import { isSent, norm, uid } from '../lib/text';
 import { warmAudio } from '../lib/speech';
@@ -49,7 +49,7 @@ export function Words() {
     const c = b.chapters.find(x => x.id === cid); if (!c) return false;
     const dup = b.chapters.flatMap(x => x.items).find(i => norm(i.term) === norm(term));
     const doAdd = () => {
-      store.update(() => { c.items.push({ id: uid(), kind: isSent(term) ? 'sentence' : 'word', term, tr, level: 0 }); });
+      store.update(() => { c.items.push({ id: uid(), kind: isSent(term) ? 'sentence' : 'word', term, tr, level: 0, added: today() }); });
       setShown(s => ({ ...s, [cid]: Infinity }));   // show the new entry at the end of the list
       void warmAudio([term], b.lang);
       toast('Hinzugefügt: ' + term);

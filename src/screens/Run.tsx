@@ -55,10 +55,10 @@ function saveRun() {
   } catch { /* privat-Modus o. Ä. */ }
 }
 const clearRun = () => { try { localStorage.removeItem(RKEY); } catch { /* egal */ } };
-export function resumeRun(): boolean {
+export function resumeRun(): 'run' | 'result' | false {
   try { return resumeRun2(); } catch { clearRun(); R = null; return false; }   // a broken saved run must never block the app
 }
-function resumeRun2(): boolean {
+function resumeRun2(): 'run' | 'result' | false {
   let d: any = null;
   try { d = JSON.parse(localStorage.getItem(RKEY) || 'null'); } catch { d = null; }
   if (!d || !d.pool) return false;
@@ -75,7 +75,7 @@ function resumeRun2(): boolean {
   if (d.left != null) { R.paused = Date.now(); R.end = R.paused + d.left; }
   if (R.limit && R.n >= R.limit) R.over = true;
   // the last question was already answered when the app closed: show the result instead of asking again
-  if (d.answered && (R.over || (R.review && !R.queue.length))) { finish(true); return false; }
+  if (d.answered && (R.over || (R.review && !R.queue.length))) { finish(true); return 'result'; }
   const it = d.q && !d.answered && byId.get(d.q.id);
   if (it) {
     R.q = { ...d.q, it }; R.prev = it;
@@ -86,7 +86,7 @@ function resumeRun2(): boolean {
       if (path.some((k, i) => i > 0 && !canAdd(path.slice(0, i), k, g))) fillBuild(R.q!, true);
     }
   } else next(false);
-  return true;
+  return 'run';
 }
 
 /* ---------- Start ---------- */
@@ -248,6 +248,7 @@ function next(render = true) {
 }
 
 const FORGIVE_DAYS = 7;
+let spBefore: number | undefined, tfBefore: number | undefined, againBefore: number | undefined;
 let levelBefore = 0, upBefore: string | undefined, dueBefore: string | undefined, fgBefore: string | undefined, bonus = false, overridden = false, praiseTxt = '';
 /** Effective "read the solution" setting: the learner's choice, otherwise "always" (the word is heard
     once per question, see heardQ) with auto-read or LRS read-all on, else off. */
@@ -281,6 +282,7 @@ function trackSpelling(it: Item, slip: boolean) {
 function answer(res: CheckResult) {
   if (!R || R.answered || !R.q) return;
   const q = R.q, it = q.it, ok = res !== 'no';
+  spBefore = it.sp; tfBefore = R.tf?.[it.id]; againBefore = R.again?.[it.id];
   levelBefore = it.level || 0; dueBefore = it.due; upBefore = it.up; fgBefore = it.fg; bonus = false; overridden = false;
   if (isNew(it) && R.kind !== 'spell') noteNew(R.bookId);
   R.answered = true; R.res = res; R.n++;
@@ -326,7 +328,7 @@ function answer(res: CheckResult) {
     if (levelBefore >= 5) p = Math.ceil(p / 2);
     if (ld.n >= LEARN_PTS_MAX) p = 0; else if (ld.n >= LEARN_PTS_FULL) p = Math.ceil(p / 2);
     // entries where word and translation are the same (also apart from accents, brackets, alternatives) or a single character give nothing
-    if (trivial(it)) p = 0;
+    if (trivial(it) || it.added === t) p = 0;   // also: entries the learner made today give no points (junk words)
     if (q.mode === 'flash') { p = Math.min(p, Math.max(0, 15 - (R.flashPts || 0)), Math.max(0, FLASH_PTS_PER_DAY - ld.flash)); R.flashPts = (R.flashPts || 0) + p; ld.flash += p; }
     if (p > 0 && counts && R.streak % 5 === 0 && (R.bonusN || 0) < 3 && ld.bonus < BONUS_PER_DAY) { p += 10; bonus = true; R.bonusN = (R.bonusN || 0) + 1; ld.bonus++; }
     ld.n += p;
@@ -384,7 +386,9 @@ function override() {
   if (!R || !R.answered || R.res !== 'no' || !R.q || overridden || R.kind === 'spell') return;
   const it = R.q.it;
   overridden = true; R.ok++;
-  store.update(() => { it.level = levelBefore; it.due = dueBefore; it.up = upBefore; it.fg = fgBefore; it.miss = Math.max(0, (it.miss || 0) - 1); });
+  store.update(() => { it.level = levelBefore; it.due = dueBefore; it.up = upBefore; it.fg = fgBefore; it.miss = Math.max(0, (it.miss || 0) - 1); it.sp = spBefore; });
+  if (R.tf) R.tf[it.id] = tfBefore || 0;
+  if (R.again) R.again[it.id] = againBefore || 0;
   R.wrong = R.wrong.filter(x => x !== it);
   if (R.review) { const k = R.queue.lastIndexOf(it); if (k >= 0) { R.queue.splice(k, 1); R.qTotal--; } }
   saveRun(); bump();
@@ -539,7 +543,7 @@ export function Run() {
     const kd = (e: KeyboardEvent) => {
       if (!R || !R.q || (e.target as HTMLElement).tagName === 'INPUT') return;
       const n = +e.key;
-      if (n >= 1 && n <= 4 && R.q.opts && !R.answered) choose(n - 1);
+      if (R.q.opts && n >= 1 && n <= R.q.opts.length && !R.answered) choose(n - 1);
       else if (e.key === ' ' && R.q.mode === 'flash' && !R.flipped) { e.preventDefault(); flip(); }
     };
     document.addEventListener('keydown', kd);

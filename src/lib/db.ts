@@ -37,5 +37,23 @@ export const kvLoad = <T>(k: string) => tx<T | undefined>('kv', 'readonly', s =>
 /** Write that reports whether it worked. */
 export const kvSet = (k: string, v: unknown): Promise<boolean> => tx('kv', 'readwrite', s => s.put(v, k)).then(() => true, () => false);
 export const audioGet = (k: string) => tx<Blob | undefined>('audio', 'readonly', s => s.get(k) as IDBRequest<Blob | undefined>).catch(() => undefined);
-export const audioPut = (k: string, b: Blob) => tx('audio', 'readwrite', s => s.put(b, k)).catch(() => undefined);
+/** The voice cache shares the storage quota with the progress data, so it is capped. */
+export const AUDIO_MAX = 600;
+export const audioCount = () => tx('audio', 'readonly', s => s.count()).catch(() => 0);
+export async function audioPut(k: string, b: Blob) {
+  try {
+    await tx('audio', 'readwrite', s => s.put(b, k));
+    const n = await tx('audio', 'readonly', s => s.count());
+    if (n > AUDIO_MAX) await audioTrim(n - Math.floor(AUDIO_MAX * 0.8));
+  } catch { /* cache only */ }
+}
+// shortcut: deletes the first keys in key order, not the oldest; a deleted recording is simply generated again
+function audioTrim(drop: number): Promise<void> {
+  return open().then(d => new Promise<void>((res, rej) => {
+    const t = d.transaction('audio', 'readwrite'), c = t.objectStore('audio').openCursor();
+    let left = drop;
+    c.onsuccess = () => { const cur = c.result; if (cur && left-- > 0) { cur.delete(); cur.continue(); } };
+    t.oncomplete = () => res(); t.onabort = () => rej(t.error);
+  }));
+}
 export const audioClear = () => tx('audio', 'readwrite', s => s.clear()).catch(() => undefined);

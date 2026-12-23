@@ -3,6 +3,16 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.38', date: '2026-12-23', title: 'Daten besser geschützt', items: [
+    '„Daten löschen“ beim Neustart klappt nur, wenn vorher eine Sicherheitskopie gespeichert werden konnte.',
+    'Ist die App in zwei Fenstern offen, speichert nur noch das neuere – nichts wird mehr überschrieben.',
+    'Der Vorlese-Speicher wird begrenzt und füllt den Gerätespeicher nicht mehr.',
+    'Wurden beim Laden kaputte Einträge entfernt, bleibt eine Kopie erhalten.',
+    'Vor „Sicherung laden“ und „Alles zurücksetzen“ bleibt eine Kopie der alten Daten erhalten.',
+    'Selbst angelegte Wörter geben erst ab dem nächsten Tag Punkte.',
+    'Nach dem Neustart in der letzten Frage siehst du wieder das Ergebnis.',
+    'Taste 4 zählt nicht mehr als Fehler, wenn es nur 2 oder 3 Antworten gibt. „Ich hatte recht“ macht jetzt alles rückgängig.'
+  ] },
   { v: '0.3.37', date: '2026-12-22', title: 'Fehler behoben', items: [
     'Bei Sätzen zählt nur noch der ganze Satz, nicht schon ein Teil bis zum Komma.',
     '„une“ statt „la“ oder „ein“ statt „der“ zählt jetzt als „fast richtig“.',

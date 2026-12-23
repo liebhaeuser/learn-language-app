@@ -17,7 +17,7 @@ import { More } from './screens/More';
 import { Path } from './screens/Path';
 
 /** Starting over overwrites what is stored, so ask first. */
-const confirmFresh = () => ask('Wirklich neu starten? Die gespeicherten Vokabeln und Punkte auf diesem Gerät werden dabei überschrieben.', 'Daten löschen', () => void startFresh());
+const confirmFresh = () => ask('Wirklich neu starten? Die gespeicherten Vokabeln und Punkte auf diesem Gerät werden dabei überschrieben.', 'Daten löschen', () => void startFresh().then(ok => { if (!ok) toast('Die Sicherheitskopie ging nicht – darum bleiben deine Daten unverändert. Speicher auf dem Gerät freigeben und nochmal versuchen.', 8000); }));
 
 type Tab = [View, string, () => JSX.Element];
 /** Compact layout (older learners): today, path, games, words, more. Simple layout (children): start, games, my way. */
@@ -38,7 +38,7 @@ export function App() {
   const hl = useHealth();
   const [plusList, setPlusList] = useState<{ id: number; n: number }[]>([]);
 
-  useEffect(() => { const resumed = resumeRun(); initNav(resumed ? 'run' : 'home', resumed); }, []);
+  useEffect(() => { const resumed = resumeRun(); initNav(resumed || 'home', !!resumed); }, []);
   useEffect(() => { document.body.dataset.view = view; }, [view]);
   // new screen: update the page title and move the focus to the content (not into a question or a game, they manage their own focus)
   const firstView = useRef(true);

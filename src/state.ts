@@ -10,7 +10,7 @@ export type Dir = 'fd' | 'df' | 'mix';
 /** level 0–5 (learning progress), miss = how often answered wrong */
 /** up = day of the last level-up (max one per day), day/hits = correct answers today,
     due = next day the word should be repeated (spaced repetition, YYYY-MM-DD) */
-export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; up?: string; day?: string; hits?: number; fg?: string; due?: string; optional?: boolean }
+export interface Item { id: string; kind: 'word' | 'sentence'; term: string; tr: string; ex?: string; level: number; miss?: number; sp?: number; up?: string; day?: string; hits?: number; fg?: string; due?: string; optional?: boolean; /** day the entry was created by the learner (no points that day, see answer() in Run.tsx) */ added?: string }
 export interface Chapter { id: string; title: string; items: Item[] }
 export interface Book { id: string; title: string; lang: Lang; chapters: Chapter[]; /** chapter the learner is working on now: new words in "Heute dran" come from it first */ cur?: string }
 /** all !== false: learn every non-empty chapter, including ones added later. */
@@ -136,6 +136,7 @@ export function repair(d: unknown): unknown {
   }));
   return { ...x, books };
 }
+const countItems = (d: unknown) => ((d as Data)?.books || []).reduce((n, b) => n + (b?.chapters || []).reduce((m, c) => m + (c?.items?.length || 0), 0), 0);
 /** Upgrade older saved states to the current shape. Today there is only version 1; later versions get their step here. */
 function migrate(d: unknown): unknown { return d; }
 /** Keys that could pollute object prototypes are never taken over from a file. */
@@ -145,7 +146,7 @@ function cleanKeys<T extends Record<string, unknown>>(o: T | undefined): T {
   for (const k of Object.keys(o || {})) if (!BAD.has(k)) r[k] = (o as Record<string, unknown>)[k];
   return { ...r } as T;
 }
-const merge = (d: Data): Data => ({ ...fresh(), ...d, books: d.books.map(b => ({ ...b, chapters: b.chapters.map(c => ({ ...c, items: c.items.map(i => ({ ...i, tr: i.tr ?? '', level: i.level ?? 0 })) })) })), sets: cleanKeys(d.sets), games: cleanKeys(d.games), settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } });
+const merge = (d: Data): Data => ({ ...fresh(), ...d, books: !d.books.length ? seedBooks() : d.books.map(b => ({ ...b, chapters: b.chapters.map(c => ({ ...c, items: c.items.map(i => ({ ...i, tr: i.tr ?? '', level: i.level ?? 0 })) })) })), sets: cleanKeys(d.sets), games: cleanKeys(d.games), settings: { ...fresh().settings, ...d.settings, lrs: { ...LRS_OFF, ...(d.settings?.lrs || {}) } } });
 
 /** What went wrong with the stored data (shown as a banner; as long as it is set, nothing is written). */
 export interface Health { load: '' | 'io' | 'invalid'; saveFailed: boolean; otherTab: boolean }
@@ -156,15 +157,22 @@ export function useHealth(): Health {
   return useSyncExternalStore(f => { hsubs.add(f); return () => hsubs.delete(f); }, () => health);
 }
 /** After a load problem: continue with empty data anyway (whatever can still be read is kept in the browser as "data-corrupt"). */
-export async function startFresh() {
-  try { const old = await kvLoad('data'); if (old !== undefined) await kvSet('data-corrupt', old); } catch { /* still unreadable */ }
+export async function startFresh(): Promise<boolean> {
+  try {
+    const old = await kvLoad('data');
+    if (old !== undefined && !(await kvSet('data-corrupt', old))) return false;   // the copy failed (storage full?): keep the old data
+  } catch { /* still unreadable: nothing to copy */ }
   setHealth({ load: '' }); store.update(() => {});
+  return true;
 }
 
+/** Before a restore or reset: the current data stays in the browser under 'data-before-restore' (one copy). */
+function keepOld() { if (!health.load) void kvSet('data-before-restore', data); }
 /** Replace everything with the data of a backup file and write it at once (a quick reload must not lose it). */
 export function replaceAll(d: Data) {
+  keepOld();
   data = merge(d);
-  setHealth({ load: '' });   // a loaded backup is valid data: writing is allowed again
+  setHealth({ load: '', otherTab: false });   // a loaded backup is valid data and this window is now the newer one: writing is allowed again
   try { localStorage.removeItem('vokabel-run'); } catch { /* no storage */ }
   store.update(() => {});
   flush(true);
@@ -173,7 +181,9 @@ export async function initStore() {
   let d: Data | undefined;
   try { d = await kvLoad<Data>('data'); } catch { setHealth({ load: 'io' }); return; }   // never write over data we could not read
   if (d !== undefined) {
+    const raw = d;
     d = repair(migrate(d)) as Data;
+    if (countItems(raw) > countItems(d)) void kvSet('data-corrupt', raw);   // repair() dropped words: keep the original
     if (!validData(d)) { void kvSet('data-corrupt', d); setHealth({ load: 'invalid' }); return; }   // keep a copy, never overwrite
     data = merge(d);
   }
@@ -189,7 +199,7 @@ export async function initStore() {
 }
 let chan: BroadcastChannel | undefined;
 function write() {
-  if (health.load) return;   // unreadable stored data: do not overwrite
+  if (health.load || health.otherTab) return;   // unreadable stored data, or another window is newer: do not overwrite
   void kvSet('data', data).then(ok => {
     if (ok !== !health.saveFailed) setHealth({ saveFailed: !ok });
     if (ok) { try { chan?.postMessage(1); } catch { /* closed */ } }
@@ -207,7 +217,7 @@ export const store = {
     try { localStorage.setItem(PKEY, String(data.points)); } catch { /* no storage */ }
     clearTimeout(saveT); saveT = setTimeout(() => { saveT = undefined; write(); }, 250);
   },
-  reset() { data = fresh(); this.update(() => {}); }
+  reset() { keepOld(); data = fresh(); this.update(() => {}); }
 };
 export function useData(): Data {
   useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => ver);

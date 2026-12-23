@@ -17,8 +17,7 @@ index.html, src/        React + TypeScript App (Vite)
   src/games/            three.js-Spiele
   src/lib/              IndexedDB, Sprachausgabe (Piper), OCR, Scan-Parser
 public/icons/           PWA-Icons
-demo/index.html         Ursprüngliche Einzeldatei-Demo
-serve.sh                Lokaler Server für die Demo (http / --https)
+serve.sh                Lokaler Server (http / --https)
 docs/                   Plan und UX-Review
 .github/workflows/      Automatisches Deployment auf GitHub Pages
 ```
@@ -46,7 +45,6 @@ verwenden. Alternativ `pnpm dev --https` mit eigenem Zertifikat.
 1. Auf GitHub: **Settings → Pages → Source: „GitHub Actions“** wählen (einmalig).
 2. `git push` auf `main`. Der Workflow baut die App und veröffentlicht sie.
 3. App: `https://liebhaeuser.github.io/learn-language-app/`
-   Demo: `https://liebhaeuser.github.io/learn-language-app/demo/`
 
 Für einen anderen Pfad: `BASE=/ pnpm build`.
 

@@ -26,10 +26,11 @@ jobs:
       # Mit eingecheckter pnpm-lock.yaml exakt diese Versionen installieren
       - run: pnpm install $( [ -f pnpm-lock.yaml ] && echo --frozen-lockfile || echo --no-frozen-lockfile )
       - run: pnpm typecheck
-        continue-on-error: true
+      # tests without a browser (answer checking, scan parser, mix rules, game labels, spoken text)
+      - run: |
+          for t in textcheck scanparse speaktext gametext; do node tests/regression/$t.mjs > /dev/null; done
+          node --test tests/regression/mixtest.mjs
       - run: pnpm build
-      # Demo zusätzlich unter /demo/ ausliefern
-      - run: mkdir -p dist/demo && cp demo/index.html dist/demo/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

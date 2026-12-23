@@ -1,6 +1,6 @@
 /* Sprachausgabe: Piper (neuronale Stimmen, lokal im Browser) mit automatischer Stimmwahl,
    Aufnahmen werden je Text gespeichert. Reserve: die Sprachausgabe des Geräts (Web Speech API). */
-import { audioGet, audioPut } from './db';
+import { AUDIO_MAX, audioCount, audioGet, audioPut } from './db';
 import { store, type SpeakLang } from '../state';
 import { spokenText } from './text';
 
@@ -143,6 +143,8 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 export async function warmAudio(texts: string[], l: SpeakLang) {
   if (!piperReady(l)) return;
   const gen = ++warmGen;
+  // only into free room: a full cache would delete what was just generated (see audioTrim in db.ts)
+  texts = texts.slice(0, Math.max(0, AUDIO_MAX - 100 - await audioCount()));
   for (const t of texts) {
     // Vorrang für das, was gerade angehört werden soll; Pausen halten die Oberfläche bedienbar
     do { await sleep(300); } while (speaking && gen === warmGen);
