@@ -6,7 +6,6 @@ export interface Summary { title: string; stats: [string, string | number][]; te
 /** LRS helpers for the games: calm = no error counters/percentages, readAll = read German prompts aloud,
     noTimer = no visible countdown and a slower pace, easier = fewer items and small head starts. */
 export interface GameEase { calm: boolean; readAll: boolean; noTimer: boolean; easier: boolean }
-export const EASE_OFF: GameEase = { calm: false, readAll: false, noTimer: false, easier: false };
 export interface GameCtx { words: Item[]; lang: Lang; say: (t: string) => void; sayDe: (t: string) => void; finish: (s: Summary) => void; hud: HTMLElement; ease: GameEase }
 export interface GameApi { end: () => void; dispose: () => void }
 

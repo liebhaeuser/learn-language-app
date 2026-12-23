@@ -14,4 +14,7 @@ assert.equal(check('ein Haus', 'das Haus'), 'almost');
 assert.equal(checkLenient('ein Haus', 'das Haus', 'de'), 'spelling');
 assert.equal(check('un copine', 'la copine'), 'no');
 assert.equal(check('die Hund', 'der Hund'), 'no');
+for (const [typed, ans] of [['filed', 'filled'], ['filing', 'filling'], ['taler', 'taller']]) assert.notEqual(check(typed, ans), 'ok');
+assert.equal(check('traveled', 'travelled'), 'ok');
+assert.equal(check('cancelling', 'canceling'), 'ok');
 console.log('ok');

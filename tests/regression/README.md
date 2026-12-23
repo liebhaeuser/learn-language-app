@@ -24,16 +24,14 @@ reuses a server already listening there.
   helpers `solve`, `run_all`, `day`, `newpage`, `setup`, `quit_run`.
 - `CLOCK`: an init script shifts `Date` through `localStorage.__off`, used to
   simulate later days for spaced repetition.
-- `chk4.mjs` / `chk5.mjs` print `markDiff` results for manual inspection
-  (the runner only checks that they run).
+- `rules.mjs` checks level, due day, points and multiple-choice distractors (`src/lib/rules.ts`); run by the runner and CI.
 - `scanparse.mjs` checks the scan parser (`parseOCR`) on synthetic three-column OCR output;
   the runner runs it with Node.
 - `speaktext.mjs` checks `spokenText` (bracketed notes and "…" are not read aloud); run by the runner.
 - `mixtest.mjs` (node:test) checks the mix selection in `src/lib/mix.ts`: no self-rated cards, one "Neues Wort" per word, then MC; run by the runner.
 - `mixintro.py` plays a mix round: "Neues Wort" card, focus on „Weiter“, no points/level change, then MC; time box ending while the card is open.
 - `gametext.mjs` checks the short game labels in `src/lib/gameText.ts` (no notes in brackets, first meaning, short words first); run by the runner.
-- `build-container.mjs` is the old sandbox-only esbuild bundle; the runner does
-  not use it.
+- `gametest.py` opens every shown mini game and ends it (needs WebGL, which headless Chromium has).
 
 ## sim100.py: simulated users until 100 %
 With a server running (`BASE=/ pnpm exec vite --host 127.0.0.1 --port 8791`):

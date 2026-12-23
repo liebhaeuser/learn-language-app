@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { GAME_PTS_PER_DAY, SHOWN_GAMES, store, today } from './state';
+import { GAME_PTS_PER_DAY, GAMES, store, today } from './state';
 
 /* ---------- kleine Ereignis-Hilfe ---------- */
 type Fn = () => void;
@@ -24,7 +24,7 @@ export function toast(text: string, ms = 2600, act?: Toast['act']) {
 export interface Ask { text: string; yes: string; no: string; fn: Fn; danger: boolean; soft: boolean }
 export const askSig = signal<Ask | null>(null);
 /** Confirmation dialog. Deleting/resetting is shown as dangerous (red, focus on cancel). */
-export const ask = (text: string, yes: string, fn: Fn, no = 'Abbrechen') => askSig.set({ text, yes, no, fn, danger: /löschen|zurücksetzen/i.test(yes), soft: /beenden/i.test(yes) });
+export const ask = (text: string, yes: string, fn: Fn, no = 'Abbrechen') => askSig.set({ text, yes, no, fn, danger: /löschen|zurücksetzen|verwerfen/i.test(yes), soft: /beenden/i.test(yes) });
 
 /** A new app version is downloaded and waiting; apply() activates it and reloads. */
 export const updateSig = signal<{ apply: () => void } | null>(null);
@@ -36,7 +36,7 @@ export function addPoints(n: number) {
   const before = store.get().points;
   store.update(d => { d.points += n; });
   plusSig.set({ id: Date.now() + Math.random(), n });
-  const g = SHOWN_GAMES.find(g => before < g.need && store.get().points >= g.need && !store.get().demo);
+  const g = GAMES.find(g => before < g.need && store.get().points >= g.need && !store.get().demo);
   if (g) toast('Neues Spiel freigeschaltet: ' + g.n + '!', 5000, { label: 'Ansehen', fn: () => nav('games') });
 }
 
@@ -102,10 +102,4 @@ export function versionTap() {
 export function parentGate(fn: Fn) {
   if (parentSig.get()) { fn(); return; }
   toast('Das ist nur für Eltern.');
-  /* Multiplication task, disabled for now (parents unlock via the version number instead):
-  const a = 120 + Math.floor(Math.random() * 80), b = 13 + Math.floor(Math.random() * 7);
-  const r = window.prompt('Nur für Eltern: Wie viel ist ' + a + ' × ' + b + '?');
-  if (r === null) return;
-  if (Number(r.trim()) === a * b) fn(); else toast('Leider falsch.');
-  */
 }

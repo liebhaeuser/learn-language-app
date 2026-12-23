@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { sayMode } from './Run';
-import { SHOWN_GAMES, GOAL_DEFAULT, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang, type SayAnswer } from '../state';
+import { GAMES, GOAL_DEFAULT, LANGN, LRS_OFF, store, useData, type Lrs, type SpeakLang, type SayAnswer } from '../state';
 import { ask, go, nav, parentGate, setParent, toast, useParent, versionTap } from '../ui';
 import { VERSION } from '../changelog';
 import { autoVoice, installVoice, onSpeechChange, piperBlocker, piperIssue, piperReady, speak, warmAudio, wsVoice } from '../lib/speech';
 import { audioClear } from '../lib/db';
-import { readBackup, replaceAll, saveBackup } from '../lib/backup';
+import { COPIES, hasCopy, readBackup, replaceAll, saveBackup, saveCopy } from '../lib/backup';
 
 const SAMPLE: Record<SpeakLang, string> = { fr: 'Bonjour ! Je m’appelle Léa.', en: 'Hello! Nice to meet you.', de: 'Hallo! Schön, dich kennenzulernen.' };
 const LANGS: SpeakLang[] = ['fr', 'en', 'de'];
@@ -90,7 +90,7 @@ export function Settings() {
     <LrsCard />
     <section className="card">
       <h3>Spiele</h3>
-      <p className="note" style={{ marginTop: 6 }}>Spiele werden mit Punkten freigeschaltet: {SHOWN_GAMES.map(g => g.n + ' ab ' + g.need).join(', ')}.</p>
+      <p className="note" style={{ marginTop: 6 }}>Spiele werden mit Punkten freigeschaltet: {GAMES.map(g => g.n + ' ab ' + g.need).join(', ')}.</p>
       {(d.demo || parent) && <button className="btn ghost" onClick={() => d.demo ? store.update(dd => { dd.demo = false; }) : parentGate(() => store.update(dd => { dd.demo = true; }))}>{d.demo ? 'Spiele-Sperre wieder einschalten' : 'Für Eltern: alle Spiele freischalten'}</button>}
     </section>
     {parent && <section className="card" id="parents">
@@ -102,7 +102,7 @@ export function Settings() {
     <section className="card">
       <h3>Alles zurücksetzen</h3>
       <p className="note" style={{ marginTop: 6 }}>Löscht alle Bücher, Vokabeln, Punkte und Einstellungen auf diesem Gerät. Das lässt sich nicht rückgängig machen.</p>
-      <button className="btn ghost danger" onClick={() => ask('Wirklich alles zurücksetzen? Alle Bücher, Vokabeln, Punkte und Einstellungen gehen verloren.', 'Zurücksetzen', () => { store.reset(); nav('home'); toast('Zurückgesetzt'); })}>Alles zurücksetzen …</button>
+      <button className="btn ghost danger" onClick={() => ask('Wirklich alles zurücksetzen? Alle Bücher, Vokabeln, Punkte und Einstellungen gehen verloren.', 'Zurücksetzen', () => void store.reset().then(done => { if (!done) { toast('Die Sicherheitskopie ging nicht – darum bleibt alles unverändert. Speicher auf dem Gerät freigeben und nochmal versuchen.', 8000); return; } nav('home'); toast('Zurückgesetzt'); }))}>Alles zurücksetzen …</button>
     </section>
     <p className="note"><span id="ver" onClick={versionTap}>Version {VERSION}</span> · <button className="linkbtn" onClick={() => go('news')}>Was ist neu?</button></p>
     <p className="note">Alle Daten bleiben auf diesem Gerät. Lege die App auf den Home-Bildschirm („App installieren“ im Browser-Menü), dann geht sie auch offline und nichts wird gelöscht.</p>
@@ -148,11 +148,14 @@ function BackupCard() {
   const d = useData();
   const [kept, setKept] = useState<boolean | null>(null);
   useEffect(() => { navigator.storage?.persisted?.().then(setKept).catch(() => setKept(null)); }, []);
+  const [copies, setCopies] = useState<typeof COPIES[number][]>([]);
+  useEffect(() => { void Promise.all(COPIES.map(c => hasCopy(c[0]))).then(has => setCopies(COPIES.filter((_, i) => has[i]))); }, []);
+  const full = 'Die Sicherheitskopie ging nicht – darum bleibt alles unverändert. Speicher auf dem Gerät freigeben und nochmal versuchen.';
   const load = async (f: File | undefined) => {
     if (!f) return;
     try {
       const data = await readBackup(f);
-      ask('Sicherung laden? Alle Bücher, Vokabeln, Punkte und Einstellungen auf diesem Gerät werden durch die Sicherung ersetzt.', 'Laden', () => { replaceAll(data); nav('home'); toast('Sicherung geladen'); });
+      ask('Sicherung laden? Alle Bücher, Vokabeln, Punkte und Einstellungen auf diesem Gerät werden durch die Sicherung ersetzt.', 'Laden', () => void replaceAll(data).then(done => { if (!done) { toast(full, 8000); return; } nav('home'); toast('Sicherung geladen'); }));
     } catch (e) { toast((e as Error).message, 4500); }
   };
   return <section className="card" id="backup">
@@ -162,6 +165,7 @@ function BackupCard() {
     <div className="acts">
       <button className="btn ghost" id="backupSave" onClick={() => toast('Gespeichert: ' + saveBackup(), 3500)}>Sicherung speichern</button>
       <label className="btn ghost" style={{ cursor: 'pointer' }}>Sicherung laden …<input id="backupLoad" type="file" accept="application/json,.json" hidden onChange={e => { void load(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      {copies.map(([key, label]) => <button key={key} className="btn ghost sm" id={'copy-' + key} onClick={() => void saveCopy(key).then(n => toast('Gespeichert: ' + n, 3500), () => toast('Die Kopie konnte nicht gelesen werden.'))}>{label} speichern</button>)}
     </div>
   </section>;
 }

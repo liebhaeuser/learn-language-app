@@ -3,6 +3,14 @@
 export interface Release { v: string; date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { v: '0.3.39', date: '2026-12-23', title: 'Fairer und sicherer', items: [
+    'Beim Auswählen steht keine zweite richtige Antwort mehr als „falsch“ dabei.',
+    '„filed“ zählt nicht mehr als richtig geschrieben für „filled“.',
+    'Wer beim Prüfen eines Scans den Bildschirm verlässt, wird vorher gefragt.',
+    'Scan und Import können ein Wort mit zweiter Bedeutung übernehmen (dafür die Zeile anhaken).',
+    'Ist die Zeit um, bleibt der Bonus auch bei „Beenden“ erhalten.',
+    'Die aufgehobenen Kopien lassen sich unter „Sicherung“ als Datei speichern.'
+  ] },
   { v: '0.3.38', date: '2026-12-23', title: 'Daten besser geschützt', items: [
     '„Daten löschen“ beim Neustart klappt nur, wenn vorher eine Sicherheitskopie gespeichert werden konnte.',
     'Ist die App in zwei Fenstern offen, speichert nur noch das neuere – nichts wird mehr überschrieben.',

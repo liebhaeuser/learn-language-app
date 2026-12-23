@@ -99,7 +99,7 @@ async def main():
     await pg.click('button:has-text("Text einfügen")'); await pg.fill('#pasteform textarea','la porte - die Tür\nle livre = das Buch\nbonjour - hallo')
     await pg.click('#pasteform button'); await pg.wait_for_timeout(150)
     ok('Prüfansicht', await pg.locator('.srow').count()==3)
-    ok('Duplikat in Prüfansicht markiert + abgehakt', 'schon im Buch' in await pg.inner_text('#srows') and not await pg.locator('.srow >> nth=2 >> input[type=checkbox]').is_checked())
+    ok('Zweite Bedeutung in Prüfansicht markiert + abgehakt', 'gibt es schon' in await pg.inner_text('#srows') and not await pg.locator('.srow >> nth=2 >> input[type=checkbox]').is_checked())
     ok('Zähler ohne Duplikat', '2 Vokabeln' in await pg.inner_text('#scapply'), await pg.inner_text('#scapply'))
     await pg.click('#scapply'); await pg.wait_for_timeout(200)
     ok('Übernommen', '2 Vokabeln übernommen' in await pg.inner_text('.toast'), await pg.inner_text('.toast'))
@@ -113,7 +113,7 @@ async def main():
     # games unlock + stub error
     await pg.click('.gear'); ok('Spiele-Freischaltung ohne Elternbereich versteckt', await pg.locator('.card button:has-text("alle Spiele freischalten")').count()==0)
     await parent_unlock(pg); await pg.click('.card button:has-text("alle Spiele freischalten")')
-    await pg.click('.tabs [data-tab=games]'); ok('5 Spiele spielbar (Vokabel-Jagd ausgeblendet)', await pg.locator('.game button:has-text("Spielen")').count()==5 and await pg.locator('.game:has-text("Vokabel-Jagd")').count()==0)
+    await pg.click('.tabs [data-tab=games]'); ok('5 Spiele spielbar', await pg.locator('.game button:has-text("Spielen")').count()==5 and await pg.locator('.game:has-text("Vokabel-Jagd")').count()==0)
     await pg.locator('.game button:has-text("Spielen")').nth(1).click(); await pg.wait_for_timeout(500)
     ok('Spiel ohne 3D-Bibliothek: Hinweis', 'nicht geladen werden' in await pg.inner_text('main'))
     await pg.click('button:has-text("Beenden")'); await pg.wait_for_timeout(200); ok('Zurück zu Spielen', await pg.locator('.games').count()==1)

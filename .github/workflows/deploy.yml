@@ -24,9 +24,9 @@ jobs:
       # Mit eingecheckter pnpm-lock.yaml exakt diese Versionen installieren
       - run: pnpm install $( [ -f pnpm-lock.yaml ] && echo --frozen-lockfile || echo --no-frozen-lockfile )
       - run: pnpm typecheck
-      # tests without a browser (answer checking, scan parser, mix rules, game labels, spoken text)
+      # tests without a browser (answer checking, scan parser, mix and learning rules, game labels, spoken text)
       - run: |
-          for t in textcheck scanparse speaktext gametext; do node tests/regression/$t.mjs > /dev/null; done
+          for t in textcheck rules scanparse speaktext gametext; do node tests/regression/$t.mjs > /dev/null; done
           node --test tests/regression/mixtest.mjs
       - run: pnpm build
       - uses: actions/upload-pages-artifact@v3

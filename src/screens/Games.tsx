@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { book, GAME_PTS_PER_DAY, GAMES, SHOWN_GAMES, gameWords, lrsOn, store, unlocked, todayList, useData, type GameMeta, type SpeakLang } from '../state';
+import { book, GAME_PTS_PER_DAY, GAMES, gameWords, lrsOn, store, unlocked, todayList, useData, type GameMeta, type SpeakLang } from '../state';
 import { addGamePoints, gamePtsToday, isParent, nav, parentGate, setGuard, toast } from '../ui';
 import { speak } from '../lib/speech';
 import { SpeakBtn, startRun, startToday } from './Run';
@@ -16,17 +16,16 @@ const RUNNERS: Record<GameId, () => Promise<(T: T3, el: HTMLElement, ctx: GameCt
   memory: () => import('../games/memory').then(m => m.runMemory),
   scramble: () => import('../games/scramble').then(m => m.runScramble),
   maze: () => import('../games/maze').then(m => m.runMaze),
-  penalty: () => import('../games/penalty').then(m => m.runPenalty),
-  arhunt: () => import('../games/arhunt').then(m => m.runArHunt)
+  penalty: () => import('../games/penalty').then(m => m.runPenalty)
 };
-const MIN_WORDS: Record<GameId, number> = { balloons: 4, memory: 4, scramble: 3, maze: 3, penalty: 3, arhunt: 4 };
+const MIN_WORDS: Record<GameId, number> = { balloons: 4, memory: 4, scramble: 3, maze: 3, penalty: 3 };
 
 export function Games() {
   const d = useData();
   return <>
     <h2>Spiele</h2>
     <p className="note" style={{ marginTop: -6 }}>Punkte gibt es für jede richtige Antwort beim Lernen. Freigeschaltete Spiele bleiben offen. Aus Spielen zählen höchstens {GAME_PTS_PER_DAY} Punkte pro Tag{gamePtsToday() >= GAME_PTS_PER_DAY ? ' – heute ist das Limit erreicht, du kannst trotzdem spielen' : ''}.</p>
-    <div className="games">{SHOWN_GAMES.map(g => {
+    <div className="games">{GAMES.map(g => {
       const u = unlocked(g);
       return <div key={g.id} className={'game' + (u ? '' : ' locked')} onClick={u ? undefined : () => toast(lrsOn('noPercent') ? g.n + ' ist noch nicht frei – lern weiter!' : 'Noch ' + (g.need - d.points) + ' Punkte bis ' + g.n + ' – lern weiter!', 3000, { label: 'Lernen', fn: () => { const l = todayList(book()); if (l.due.length + l.fresh.length) startToday(); else startRun(); } })}>
         <div className="gart">{I.ART[g.id]}</div>
@@ -40,7 +39,7 @@ export function Games() {
     <div className="acts" style={{ justifyContent: 'center', marginTop: 16 }}>
       {d.demo
         ? <button className="btn ghost" onClick={() => store.update(dd => { dd.demo = false; })}>Sperre wieder einschalten</button>
-        : isParent() && SHOWN_GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => parentGate(() => store.update(dd => { dd.demo = true; }))}>Für Eltern: alle Spiele freischalten</button>}
+        : isParent() && GAMES.some(g => !unlocked(g)) && <button className="btn ghost" onClick={() => parentGate(() => store.update(dd => { dd.demo = true; }))}>Für Eltern: alle Spiele freischalten</button>}
     </div>
   </>;
 }
@@ -99,7 +98,7 @@ export function GameScreen() {
         <div className="stats">{sum.stats.map(([l, v]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>
         {sum.text && <p>{sum.text}</p>}
         {sum.list && sum.list.length > 0 && <>
-          <h3>{['balloons', 'penalty', 'arhunt'].includes(current) ? 'Verwechselt' : 'Wörter in diesem Spiel'}</h3>
+          <h3>{['balloons', 'penalty'].includes(current) ? 'Verwechselt' : 'Wörter in diesem Spiel'}</h3>
           <ul className="wl">{sum.list.map((x, i) => <li key={i}><span className="t" lang={b.lang}>{x.a}</span><span className="tr">{x.b}</span>{x.say && <SpeakBtn t={x.say} l={b.lang} />}</li>)}</ul>
         </>}
         <div className="acts" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => setRun(r => r + 1)}>Nochmal</button><button className="btn ghost" onClick={() => nav('games')}>Zu den Spielen</button></div>
@@ -110,7 +109,6 @@ export function GameScreen() {
       memory: 'Decke zwei Karten auf: Findest du Wort und Übersetzung, bleiben sie offen. Als Fehlversuch zählt nur, wenn du die passende Karte schon gesehen hattest.',
       scramble: 'Tippe die Buchstabenwürfel in der richtigen Reihenfolge an. Ein Tipp auf einen gesetzten Würfel legt ihn zurück. Mit „Anhören“ hörst du das Wort.',
       penalty: 'Oben steht ein deutsches Wort. Wisch den Ball nach oben ins Eck mit der passenden Vokabel oder tippe das Schild an. Pro Tor gibt es Punkte, ab 8 von 10 Toren einen Bonus.',
-      arhunt: 'Dreh dich mit dem Handy im Kreis: Vor und hinter dir schweben Ballons und Sterne, am Boden liegen Geschenke, Kisten und Pilze. Tippe das Ding mit der passenden Vokabel. Findest du sie nicht, zeigt ein Pfeil die Richtung. Ohne Bewegungssensor: auf dem Bild ziehen.',
       maze: 'Kippe das Handy, um die Kugel zum Feld mit der richtigen Übersetzung zu rollen. Am Computer: Pfeiltasten oder ziehen. Zweimal tippen richtet neu aus; ohne Kippen kannst du auch das Schild antippen. Es gibt 5 Level.'
     } as Record<GameId, string>)[current]}</p>
   </>;

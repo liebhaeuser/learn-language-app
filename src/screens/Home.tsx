@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { addDays, backupDue, book, moreNew, doneToday, SHOWN_GAMES, goalMet, goalOf, chapterMastered, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
+import { addDays, backupDue, book, moreNew, doneToday, GAMES, goalMet, goalOf, chapterMastered, hardItems, items, suggestChapter, weekDays, WEEK_GOAL, LANGN, loadSet, MODES, nextDue, prog, spellItems, store, streakDays, todayList, today, unlocked, useData } from '../state';
 import { go, nav, toast } from '../ui';
 import { saveBackup } from '../lib/backup';
 import { CHANGELOG, VERSION } from '../changelog';
@@ -17,7 +17,7 @@ export function Home() {
   const [, force] = useState(0);
   useEffect(() => onSpeechChange(() => force(x => x + 1)), []);
   useEffect(() => { document.querySelector('.books .seg[aria-pressed=true]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }, [b.id]);
-  const un = SHOWN_GAMES.filter(unlocked).length;
+  const un = GAMES.filter(unlocked).length;
   const noV = wsKnown() && !hasVoice(b.lang);
   if (!d.onboarded) return <Welcome />;
   const books = <div className="books" role="group" aria-label="Buch wählen">{d.books.map(x =>
@@ -33,7 +33,7 @@ export function Home() {
         <button className="ktile blue" id="kid-learn" onClick={() => (nToday > 0 ? startToday() : moreNew(b).length ? startMoreNew() : startRun())}>
           <b>Lernen</b><span>{nToday > 0 ? 'Heute dran: ' + nToday + (nToday === 1 ? ' Wort' : ' Wörter') + (calm ? '' : ', ca. ' + mins + ' Min.') : moreNew(b).length ? 'Heute ist alles wiederholt. Ein paar neue Wörter?' : 'Heute ist alles wiederholt. Üben geht trotzdem.'}</span></button>
         <button className="ktile coral" id="kid-games" onClick={() => go('games')}>
-          <b>Spielen</b><span>{un} von {SHOWN_GAMES.length} Spielen frei</span></button>
+          <b>Spielen</b><span>{un} von {GAMES.length} Spielen frei</span></button>
         <button className="ktile white" id="kid-path" onClick={() => go('path')}>
           <b>Mein Weg</b><span>{mastered === 0 ? 'Kapitel für Kapitel zum Ziel' : mastered + (mastered === 1 ? ' Kapitel gemeistert' : ' Kapitel gemeistert')}</span></button>
       </div>
@@ -104,7 +104,7 @@ export function Home() {
       </button>;
     })}</div>
     <div className="row2">
-      <button className="tile" onClick={() => go('games')}><I.Trophy /><b>Spiele</b><small>{un} von {SHOWN_GAMES.length} freigeschaltet</small></button>
+      <button className="tile" onClick={() => go('games')}><I.Trophy /><b>Spiele</b><small>{un} von {GAMES.length} freigeschaltet</small></button>
       <button className="tile" onClick={() => go('words')}><I.List /><b>Vokabeln</b><small>scannen und ergänzen</small></button>
     </div>
     {noV && !piperReady(b.lang) && <div className="card" style={{ marginTop: 16 }}><b>Keine Stimme für {LANGN[b.lang]}</b>

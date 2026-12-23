@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { addDays, BONUS_PER_DAY, book, dueTomorrow, FLASH_PTS_PER_DAY, INTERVAL, isNew, items, LANGN, LEARN_PTS_FULL, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MAXLEVEL, MODES, moreNew, noteDay, noteGoal, noteNew, PTS, spaced, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
+import { book, distractors, dueTomorrow, isNew, items, LANGN, LEARN_PTS_MAX, TB_PER_DAY, loadSet, lrsOn, MODES, moreNew, noteDay, noteGoal, noteNew, onCorrect, onWrong, pointsFor, store, today, todayList, type Item, type Lang, type Mode, type SpeakLang, type SayAnswer } from '../state';
 import { addPoints, ask, nav, setGuard, toast, type View } from '../ui';
 import { GOAL, pick as pickText, praiseFor, verdict } from '../lib/praise';
 import { check, checkLenient, deacc, markDiff, norm, plausible, rnd, shuffle, tokens, variants, type CheckResult } from '../lib/text';
@@ -237,7 +237,7 @@ function next(render = true) {
     : { it, neu: R.kind === 'due' && isNew(it), quick: quick || undefined, mode: mode as QMode, ask: fwd ? it.term : it.tr, askL: fwd ? L : 'de', ans: fwd ? it.tr : it.term, ansL: fwd ? 'de' : L };
   if (!intro && (q.mode === 'mc' || q.mode === 'listen')) {
     const key = q.ansL === 'de' ? 'tr' : 'term';
-    const others = shuffle([...new Set(R.all.filter(x => x.kind === it.kind && x !== it).map(x => x[key]))].filter(a => a !== q.ans)).slice(0, 3);
+    const others = shuffle(distractors(R.all, it, key)).slice(0, 3);
     q.opts = shuffle([q.ans, ...others]);
   }
   if (!intro && q.mode === 'build') fillBuild(q);
@@ -247,7 +247,6 @@ function next(render = true) {
   if (render) bump();
 }
 
-const FORGIVE_DAYS = 7;
 let spBefore: number | undefined, tfBefore: number | undefined, againBefore: number | undefined;
 let levelBefore = 0, upBefore: string | undefined, dueBefore: string | undefined, fgBefore: string | undefined, bonus = false, overridden = false, praiseTxt = '';
 /** Effective "read the solution" setting: the learner's choice, otherwise "always" (the word is heard
@@ -301,36 +300,15 @@ function answer(res: CheckResult) {
     const counts = res === 'ok' && q.mode !== 'flash';
     if (counts) { R.streak++; R.best = Math.max(R.best, R.streak); }
     if (q.mode !== 'flash') R.cn = (R.cn || 0) + 1;
-    // Level: at most one step per word and day, and only as high as the mode proves
-    // (cards up to 2, multiple choice up to 3, typing/sentences/listening up to 5).
-    const t = today(), hits = it.day === t ? (it.hits || 0) + 1 : 1;
-    store.update(() => {
-      // "almost" keeps the level (only a clean answer moves a word up)
-      // a word that slipped within the last FORGIVE_DAYS days is not promoted again right away: it is asked again after a shorter interval
-      const lapse = (it.level || 0) >= 3 && !!it.fg && addDays(it.fg, FORGIVE_DAYS) > t;
-      const up = res === 'ok' && !lapse && it.up !== t && (it.level || 0) < MAXLEVEL[q.mode] && spaced(it, t);
-      if (up) { it.level = (it.level || 0) + 1; it.up = t; }
-      it.day = t; it.hits = hits;
-      // spaced repetition: next date by the new level; a word answered again before it is due keeps its date unless it moved up
-      if (res === 'almost') it.due = addDays(t, 1);
-      else if (res === 'ok' && lapse && (!it.due || it.due <= t)) it.due = addDays(t, INTERVAL[Math.max(1, (it.level || 0) - 1)]);
-      else if (!up && (it.level || 0) >= MAXLEVEL[q.mode] && (it.level || 0) < 5 && (!it.due || it.due <= t)) it.due = addDays(t, 1);   // this mode can't prove more: ask again soon with a better one
-      else if (up || !it.due || it.due <= t) it.due = addDays(t, INTERVAL[Math.min(5, it.level || 0)]);
-    });
-    // quick test passed on a never-practised word: it counts as known and starts at level 2
-    if (q.quick && res === 'ok' && levelBefore === 0) store.update(() => { it.level = 2; it.up = t; it.due = addDays(t, INTERVAL[2]); });
-    // Points: half for "almost", for the same word from the 3rd time today and for mastered words;
-    // self-rated cards at most 15 per round; streak bonus at most 3 times per round.
+    const t = today();
+    store.update(() => onCorrect(it, res, q.mode, t, q.quick));
+    // Points (rules in lib/rules.ts). Also no points for entries the learner made today (junk words).
     const ld0 = store.get().learnDay, ld = ld0 && ld0.d === t ? { ...ld0 } : { d: t, n: 0, flash: 0, bonus: 0 };
-    const base = q.mode === 'build' && q.letters ? 12 : PTS[q.mode];   // letter tiles for a single word help a lot: fewer points
-    let p = res === 'ok' ? base : Math.ceil(base / 2);
-    if (hits >= 3) p = Math.ceil(p / 2);
-    if (levelBefore >= 5) p = Math.ceil(p / 2);
-    if (ld.n >= LEARN_PTS_MAX) p = 0; else if (ld.n >= LEARN_PTS_FULL) p = Math.ceil(p / 2);
-    // entries where word and translation are the same (also apart from accents, brackets, alternatives) or a single character give nothing
-    if (trivial(it) || it.added === t) p = 0;   // also: entries the learner made today give no points (junk words)
-    if (q.mode === 'flash') { p = Math.min(p, Math.max(0, 15 - (R.flashPts || 0)), Math.max(0, FLASH_PTS_PER_DAY - ld.flash)); R.flashPts = (R.flashPts || 0) + p; ld.flash += p; }
-    if (p > 0 && counts && R.streak % 5 === 0 && (R.bonusN || 0) < 3 && ld.bonus < BONUS_PER_DAY) { p += 10; bonus = true; R.bonusN = (R.bonusN || 0) + 1; ld.bonus++; }
+    const got = pointsFor({ res, mode: q.mode, letters: q.letters, hits: it.hits || 1, levelBefore, worthless: trivial(it) || it.added === t,
+      streak: counts ? R.streak : 0, day: ld, round: { flash: R.flashPts || 0, bonus: R.bonusN || 0 } });
+    const p = got.p;
+    if (q.mode === 'flash') { R.flashPts = (R.flashPts || 0) + got.flash; ld.flash += got.flash; }
+    if (got.bonus) { bonus = true; R.bonusN = (R.bonusN || 0) + 1; ld.bonus++; }
     ld.n += p;
     store.update(d => { d.learnDay = ld; });
     R.pts += p; addPoints(p);
@@ -340,13 +318,7 @@ function answer(res: CheckResult) {
     R.streak = 0;
     // a new word that is "not yet known" is no mistake; after a wrong answer the word can't be healed again today (up = today)
     if (q.mode === 'type') { R.tf = R.tf || {}; R.tf[it.id] = (R.tf[it.id] || 0) + 1; }
-    // A single slip does not cost a level: from level 2 up, the first wrong answer is forgiven
-    // (word is due tomorrow); a second one within FORGIVE_DAYS lowers the level as before.
-    const t0 = today(), forgiven = !q.neu && (it.level || 0) >= 2 && !(it.fg && addDays(it.fg, FORGIVE_DAYS) > t0);
-    store.update(() => {
-      if (forgiven) it.fg = t0; else it.level = Math.max(0, (it.level || 0) - 1);
-      if (!q.neu) it.miss = (it.miss || 0) + 1; it.due = addDays(t0, 1); it.up = t0;
-    });
+    store.update(() => onWrong(it, !!q.neu, today()));
     if (!q.neu && !R.wrong.includes(it)) R.wrong.push(it);
     if (R.review) {
       if (R.kind === 'due') {
@@ -396,6 +368,7 @@ function override() {
 
 function finish(full: boolean) {
   if (!R) return;
+  full ||= R.over;   // time or question limit reached: leaving via "Beenden" or a tab still counts as worked through
   clearRun();
   const rv2 = R.review;
   // Time-box bonus only for actually working through it (at least 3 answers per minute)

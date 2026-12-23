@@ -46,7 +46,8 @@ const expand = (s: string) => {
 /** Umlauts typed without the special keys count as correct (ae = ä, oe = ö, ue = ü, ss = ß). */
 const translit = (s: string) => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   // British and American spelling count the same (colour/color, apologise/apologize, centre/center, travelled/traveled)
-  .replace(/(b|ol|av|on|um|ig|ap|avi)our/g, '$1or').replace(/is(e|ed|es|ing|ation)\b/g, 'iz$1').replace(/ys(e|ed|es|ing)\b/g, 'yz$1').replace(/tre\b/g, 'ter').replace(/ll(ed|ing|er)\b/g, 'l$1');
+  .replace(/(b|ol|av|on|um|ig|ap|avi)our/g, '$1or').replace(/is(e|ed|es|ing|ation)\b/g, 'iz$1').replace(/ys(e|ed|es|ing)\b/g, 'yz$1').replace(/tre\b/g, 'ter')// only words where British doubles the l: "filled" / "filed" must stay different
+  .replace(/(trave|cance|labe|mode|leve|signa|fue|jewe|counse|marve|quarre|tota|equa|tunne|pane|peda|dia|riva)ll(ed|ing|er)/g, '$1l$2');
 /** A whole sentence: starts with a capital, has several words and ends like a sentence (not with a dictionary abbreviation). */
 const wholeSentence = (s: string) => /^\P{L}*\p{Lu}/u.test(s) && /\s/.test(s.trim()) && /[.?!]["»“”)]*\s*$/.test(s) && !/\b(etw|jdm|jdn|jds|sth|sb|etc|usw)\.\s*$/i.test(s);
 /** Alternatives of an answer. Words split at , ; / - in a sentence the comma belongs to the sentence, only " / " separates. */

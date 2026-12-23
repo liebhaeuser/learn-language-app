@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { kvLoad, kvSet } from './lib/db';
 import { seedBooks, swapEnglishBook } from './lib/seed';
 import { VERSION } from './changelog';
+import { addDays, INTERVAL } from './lib/rules';
+export * from './lib/rules';
 
 export type Lang = 'fr' | 'en';
 export type SpeakLang = 'fr' | 'en' | 'de';
@@ -50,47 +52,22 @@ export interface Data {
 export const LANGN: Record<SpeakLang, string> = { fr: 'Französisch', en: 'Englisch', de: 'Deutsch' };
 export const MODES: Record<Mode, string> = { mix: 'Mix', flash: 'Karteikarten', mc: 'Multiple Choice', type: 'Eintippen', listen: 'Hören', build: 'Satzbau' };
 export const MODEDESC: Record<Mode, string> = { mix: 'alles gemischt', flash: 'In Ruhe durchgehen', mc: 'aus 4 Antworten wählen', type: 'Übersetzung schreiben', listen: 'anhören, Bedeutung wählen', build: 'Satz aus Bausteinen' };
-/** Points per correct answer: producing the word is worth more than recognising it. */
-export const PTS: Record<Exclude<Mode, 'mix'>, number> = { flash: 1, mc: 8, listen: 10, type: 20, build: 20 };
-/** Highest level a mode can lead to: self-rated cards and multiple choice don't make a word "learned". */
-export const MAXLEVEL: Record<Exclude<Mode, 'mix'>, number> = { flash: 2, mc: 3, listen: 3, type: 5, build: 5 };
 /** Points from mini games per day that count (games must not replace learning). */
 export const GAME_PTS_PER_DAY = 30;
-/** Learning points per day at full value; beyond that half (learning in small portions is better). */
-export const LEARN_PTS_FULL = 300;
-/** Beyond this many learning points a day nothing more is paid out; time-box bonuses at most TB_PER_DAY a day. */
-export const LEARN_PTS_MAX = 450, TB_PER_DAY = 2;
-/** Per day: points from self-rated cards, number of streak bonuses. */
-export const FLASH_PTS_PER_DAY = 30, BONUS_PER_DAY = 6;
 /** Local date as YYYY-MM-DD. */
 export const today = () => new Date().toLocaleDateString('sv');
-/** Date n days after d (both YYYY-MM-DD, local time). */
-export const addDays = (d: string, n: number) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv'); };
-/** Spaced repetition: days until a word is due again, by level after the answer. A word moves up one level per day at most,
-    so answering it ten times in one day doesn't push its next date away. */
-export const INTERVAL = [1, 1, 3, 7, 14, 30];
-/** From level 3 on a word only moves up once half of its interval has passed, so practising it again right away
-    ("Weiterlernen") can't fake a learned word. Levels 0-2 have intervals of at most 3 days and move up freely. */
-export function spaced(it: { level?: number; due?: string }, t: string): boolean {
-  const lv = it.level || 0;
-  if (lv < 3 || !it.due || it.due <= t) return true;
-  const left = Math.round((new Date(it.due + 'T12:00:00').getTime() - new Date(t + 'T12:00:00').getTime()) / 864e5);
-  return left <= Math.floor(INTERVAL[Math.min(5, lv)] / 2);
-}
 /** Words per "Heute dran" session: due words first, plus a few new ones. */
 export const DUE_MAX = 10, NEW_PER_DAY = 5;
 export const GOAL_DEFAULT = 10;
 
-export interface GameMeta { id: 'balloons' | 'penalty' | 'memory' | 'scramble' | 'arhunt' | 'maze'; n: string; need: number; d: string; /** not offered in the app for now */ hidden?: boolean }
+export interface GameMeta { id: 'balloons' | 'penalty' | 'memory' | 'scramble' | 'maze'; n: string; need: number; d: string; }
 export const GAMES: GameMeta[] = [
   { id: 'balloons', n: 'Luftballons', need: 200, d: 'Ballons steigen auf – tippe den mit der richtigen Vokabel an.' },
   { id: 'penalty', n: 'Vokabel-Elfmeter', need: 500, d: 'Schieß den Ball ins Eck mit der richtigen Vokabel.' },
   { id: 'memory', n: 'Memory', need: 800, d: 'Wort und Übersetzung als 3D-Kartenpaare finden.' },
   { id: 'scramble', n: 'Buchstabensalat', need: 1200, d: 'Buchstabenwürfel in die richtige Reihenfolge bringen.' },
-  { id: 'arhunt', n: 'Vokabel-Jagd', need: 1600, d: 'Wörter schweben um dich herum – dreh dich mit dem Handy und finde sie.', hidden: true },
   { id: 'maze', n: 'Kugel-Labyrinth', need: 2400, d: 'Handy kippen und die Kugel zur richtigen Übersetzung rollen.' }
 ];
-/** Games shown in the app (lists, unlock messages, counts). */
 /** Chapter state for the learning path: mastered = at least 5 words and 80 % sure. */
 export const chapterMastered = (c: Chapter) => c.items.filter(i => !i.optional).length >= 5 && prog(c.items) >= 80;
 /** Remind about a backup file: some progress exists and the last backup is missing or at least 14 days old. */
@@ -100,7 +77,6 @@ export function backupDue(): boolean {
   if (!data.backup) return true;
   return (Date.parse(today() + 'T12:00:00') - Date.parse(data.backup + 'T12:00:00')) / 86400000 >= 14;
 }
-export const SHOWN_GAMES = GAMES.filter(g => !g.hidden);
 
 function fresh(): Data {
   return { v: 1, points: 0, demo: false, bookId: 'fr', books: seedBooks(), settings: { auto: true, slow: false, piper: true, voices: {}, lrs: { ...LRS_OFF } }, sets: {}, games: {}, onboarded: false, seen: VERSION, enSwap: 1 };
@@ -166,16 +142,18 @@ export async function startFresh(): Promise<boolean> {
   return true;
 }
 
-/** Before a restore or reset: the current data stays in the browser under 'data-before-restore' (one copy). */
-function keepOld() { if (!health.load) void kvSet('data-before-restore', data); }
+/** Before a restore or reset: the current data stays in the browser under 'data-before-restore' (one copy).
+    false = the copy failed (storage full?): then nothing may be overwritten. */
+async function keepOld(): Promise<boolean> { return !!health.load || kvSet('data-before-restore', data); }
 /** Replace everything with the data of a backup file and write it at once (a quick reload must not lose it). */
-export function replaceAll(d: Data) {
-  keepOld();
+export async function replaceAll(d: Data): Promise<boolean> {
+  if (!(await keepOld())) return false;
   data = merge(d);
   setHealth({ load: '', otherTab: false });   // a loaded backup is valid data and this window is now the newer one: writing is allowed again
   try { localStorage.removeItem('vokabel-run'); } catch { /* no storage */ }
   store.update(() => {});
   flush(true);
+  return true;
 }
 export async function initStore() {
   let d: Data | undefined;
@@ -184,7 +162,7 @@ export async function initStore() {
     const raw = d;
     d = repair(migrate(d)) as Data;
     if (countItems(raw) > countItems(d)) void kvSet('data-corrupt', raw);   // repair() dropped words: keep the original
-    if (!validData(d)) { void kvSet('data-corrupt', d); setHealth({ load: 'invalid' }); return; }   // keep a copy, never overwrite
+    if (!validData(d)) { void kvSet('data-corrupt', raw); setHealth({ load: 'invalid' }); return; }   // keep a copy, never overwrite
     data = merge(d);
   }
   if (d && d.seen === undefined) data.seen = '';   // existing users see the "new" hint once
@@ -217,7 +195,7 @@ export const store = {
     try { localStorage.setItem(PKEY, String(data.points)); } catch { /* no storage */ }
     clearTimeout(saveT); saveT = setTimeout(() => { saveT = undefined; write(); }, 250);
   },
-  reset() { keepOld(); data = fresh(); this.update(() => {}); }
+  async reset(): Promise<boolean> { if (!(await keepOld())) return false; data = fresh(); this.update(() => {}); return true; }
 };
 export function useData(): Data {
   useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => ver);
