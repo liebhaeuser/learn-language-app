@@ -22,6 +22,7 @@ export function Settings() {
   // Stimmen automatisch auswählen, sobald die Liste verfügbar ist
   useEffect(() => {
     LANGS.forEach(async l => {
+      if (piperReady(l)) return;   // already installed: no need to ask the network for the voice list
       const a = await autoVoice(l);
       if (!a) return;
       setSize(s => ({ ...s, [l]: a.mb }));

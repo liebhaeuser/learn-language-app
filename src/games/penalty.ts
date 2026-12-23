@@ -55,7 +55,7 @@ export function runPenalty(T: T3, el: HTMLElement, ctx: GameCtx): GameApi {
     ico.dispose();
     // pentagon centres weigh a little more so the pentagons get the right size relative to the hexagons
     const centres = [...pent.map(v => ({ v, p: true })), ...hex.map(v => ({ v, p: false }))];
-    const W = 768, H = 384, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const W = 384, H = 192, c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d')!, img = x.createImageData(W, H), d = img.data;
     for (let py = 0; py < H; py++) {
       const th = (py + 0.5) / H * Math.PI, sy = Math.cos(th), r = Math.sin(th);
