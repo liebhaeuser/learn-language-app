@@ -19,8 +19,8 @@ async def main():
     pg=await ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
     await pg.route('**/*',lambda r:r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
-    await pg.goto('http://127.0.0.1:8765/'); await pg.wait_for_timeout(700); await _welcome(pg)
-    await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(400)
+    await pg.goto(BASE); await pg.wait_for_timeout(700); await _welcome(pg)
+    await pg.goto((BASE + '#words')); await pg.wait_for_timeout(400)
     t0=await titles(pg); ok('2 Kapitel', len(t0)==2, t0)
     ok('oben-Knopf beim ersten deaktiviert', await pg.locator('.chhead >> nth=0 >> button[aria-label$="nach oben"]').is_disabled())
     # neues Kapitel
@@ -34,7 +34,7 @@ async def main():
     await pg.click('.brand'); await pg.wait_for_timeout(200)
     hc=[x.split('\n')[0] for x in await pg.locator('.ch .chh b').all_inner_texts()]
     ok('Startseite: neue Reihenfolge', hc[0].startswith('Unité 3'), hc)
-    await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#words')); await pg.wait_for_timeout(300)
     # umbenennen
     await pg.locator('.chhead:has-text("Unité 1") button[aria-label$="umbenennen"]').click()
     await pg.fill('.chedit input','Unité 1 · Salut !'); await pg.click('.chedit button:has-text("Speichern")'); await pg.wait_for_timeout(150)
@@ -50,10 +50,10 @@ async def main():
     await pg.click('.modal button:has-text("Löschen")'); await pg.wait_for_timeout(150)
     ok('gelöscht', not any('Unité 2' in t for t in await titles(pg)))
     # Lern-Einstellungen: Kapitel-Chips aktuell
-    await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#setup')); await pg.wait_for_timeout(300)
     st=await pg.inner_text('main'); ok('Lernen-Seite ohne gelöschtes Kapitel', 'Unité 2' not in st and 'Salut' in st)
     # Persistenz
-    await pg.wait_for_timeout(400); await pg.goto('http://127.0.0.1:8765/#words'); await pg.reload(); await pg.wait_for_timeout(700)
+    await pg.wait_for_timeout(400); await pg.goto((BASE + '#words')); await pg.reload(); await pg.wait_for_timeout(700)
     ok('Persistenz', await titles(pg)==['Unité 3 · Au collège','Unité 1 · Salut !'], await titles(pg))
     # letztes Kapitel nicht löschbar
     await pg.locator('.chhead:has-text("Unité 3") button[aria-label$="löschen"]').click(); await pg.wait_for_timeout(150)

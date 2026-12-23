@@ -11,10 +11,10 @@ crash fixes).
 
 Needs Python 3, Node >= 22.18 and `pnpm install`. The first run creates
 `.venv/` here and downloads Playwright's Chromium. The runner starts Vite on
-`127.0.0.1:8765` with `BASE=/` (the tests expect the app at the root) or
+`127.0.0.1:8791` (change with `REG_PORT`) with `BASE=/` (the tests expect the app at the root) or
 reuses a server already listening there.
 
-- Single script by hand: `BASE=/ pnpm exec vite --host 127.0.0.1 --port 8765`,
+- Single script by hand: `BASE=/ pnpm exec vite --host 127.0.0.1 --port 8791`,
   then `tests/regression/.venv/bin/python tests/regression/apptest.py`.
 - `CHROME=/path/to/chrome` uses another browser, `HEADED=1` shows it,
   `REG_OUT=dir` sets where screenshots go (default: system temp dir).
@@ -36,7 +36,7 @@ reuses a server already listening there.
   not use it.
 
 ## sim100.py: simulated users until 100 %
-With a server running (`BASE=/ pnpm exec vite --host 127.0.0.1 --port 8765`):
+With a server running (`BASE=/ pnpm exec vite --host 127.0.0.1 --port 8791`):
 `tests/regression/.venv/bin/python tests/regression/sim100.py NAME LRS(0/1) WRONG_RATE MODE(today|timebox) OPTIONAL_N BOOK(en|fr) MAXDAYS`
 plays a simulated user day by day (clock shifted) until the progress ring shows 100 %
 and logs levels, ring text and result percentages to `sim_NAME.log` in the output

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Run the regression suite: ./tests/regression/run.sh [test.py ...]
-# Sets up a local venv with Playwright on first run and starts Vite on :8765
+# Sets up a local venv with Playwright on first run and starts Vite on :8791 (REG_PORT)
 # unless something is already listening there.
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-PORT=8765
+PORT=${REG_PORT:-8791}   # another port: REG_PORT=9000 ./tests/regression/run.sh
+export REG_BASE="http://127.0.0.1:$PORT/"
 PY="$HERE/.venv/bin/python"
 
 if [ ! -x "$PY" ]; then

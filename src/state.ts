@@ -136,7 +136,7 @@ export function repair(d: unknown): unknown {
   }));
   return { ...x, books };
 }
-const countItems = (d: unknown) => ((d as Data)?.books || []).reduce((n, b) => n + (b?.chapters || []).reduce((m, c) => m + (c?.items?.length || 0), 0), 0);
+const countItems = (d: unknown) => { const a = (v: unknown) => (Array.isArray(v) ? v : []); return a((d as Data)?.books).reduce((n, b) => n + a(b?.chapters).reduce((m: number, c) => m + a(c?.items).length, 0), 0); };
 /** Upgrade older saved states to the current shape. Today there is only version 1; later versions get their step here. */
 function migrate(d: unknown): unknown { return d; }
 /** Keys that could pollute object prototypes are never taken over from a file. */

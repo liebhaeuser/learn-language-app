@@ -24,11 +24,11 @@ async def main():
     pg.on('dialog', lambda d: asyncio.ensure_future(_dlg(d)))
     pg.on('pageerror',lambda e:errs.append(str(e)))
     await pg.route('**/*',lambda r:r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
-    await pg.goto('http://127.0.0.1:8765/'); await pg.wait_for_timeout(700); await _welcome(pg)
+    await pg.goto(BASE); await pg.wait_for_timeout(700); await _welcome(pg)
     # 1 new chapter is included in "Weiterlernen"
-    await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#setup')); await pg.wait_for_timeout(300)
     await pg.click('.chip:has-text("10 Min.")'); await pg.wait_for_timeout(100)
-    await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#words')); await pg.wait_for_timeout(300)
     await pg.fill('#addchap input','Unité 3'); await pg.click('#addchap button'); await pg.wait_for_timeout(300)
     ok('neues Kapitel = Scan-Ziel', 'Unité 3' in await pg.locator('#scanch option:checked').inner_text())
     sec=pg.locator('section.card:has(.chhead:has-text("Unité 3"))')
@@ -36,12 +36,12 @@ async def main():
     await pg.click('.brand'); await pg.wait_for_timeout(300)
     sub=await pg.inner_text('.hero .sub'); ok('Weiterlernen nimmt neues Kapitel mit', 'alle Kapitel' in sub, sub)
     # toast at bottom
-    await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#words')); await pg.wait_for_timeout(300)
     await pg.fill('#addchap input','Unité 4'); await pg.click('#addchap button'); await pg.wait_for_timeout(300)
     bb=await pg.locator('.toast').bounding_box(); ok('Toast unten und breit genug', bb['y']>600 and bb['width']>150, bb)
     # paste without separator, english example placeholder
     await pg.click('.brand'); await pg.wait_for_timeout(200)
-    await pg.click('.books .seg:has-text("Best Shots")'); await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(300)
+    await pg.click('.books .seg:has-text("Best Shots")'); await pg.goto((BASE + '#words')); await pg.wait_for_timeout(300)
     await pg.click('button:has-text("Text einfügen")'); await pg.wait_for_timeout(100)
     ph=await pg.get_attribute('#pasteform textarea','placeholder'); ok('Beispiel in Buchsprache', 'pencil' in ph, ph.split('\n')[1])
     await pg.fill('#pasteform textarea','the pencil der Bleistift\nthe ruler - das Lineal'); await pg.click('#pasteform button'); await pg.wait_for_timeout(200)
@@ -52,7 +52,7 @@ async def main():
     await pg.click('button:has-text("Wort eintippen")'); await pg.wait_for_timeout(600)
     ok('Wort eintippen fokussiert Eingabe', await pg.evaluate("document.activeElement && document.activeElement.name") == 'term')
     # type mode: typed answer shown + "Ich hatte recht"
-    await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#setup')); await pg.wait_for_timeout(300)
     await pg.click('.chip.mode:has-text("Eintippen")'); await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     pts0=int(await pg.inner_text('#ptsN'))
     await pg.fill('#ti','völlig falsch'); await pg.click('.tf button'); await pg.wait_for_timeout(200)
@@ -81,7 +81,7 @@ async def main():
     # (the first, random answer is a real mistake now and may be listed under "Nochmal üben"; the overridden word must not add a second one)
     ok('Nur der echte Fehler ist gelistet', res_txt.count('Nochmal üben') <= 1)
     # games: locked tap + unlock confirm
-    await pg.goto('http://127.0.0.1:8765/#games'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#games')); await pg.wait_for_timeout(300)
     await pg.locator('.game.locked').last.click(); await pg.wait_for_timeout(150)
     ok('gesperrtes Spiel: Hinweis', 'Punkte bis' in await pg.inner_text('.toast'))
 
@@ -95,14 +95,14 @@ async def main():
     ok('Vokabelseite ohne Zurücksetzen', True)
     # books: sticky "Bücher" with 4 books
     for t in ['A Buch','B Buch','C Buch']:
-      await pg.goto('http://127.0.0.1:8765/#books'); await pg.wait_for_timeout(250)
+      await pg.goto((BASE + '#books')); await pg.wait_for_timeout(250)
       await pg.fill('.newbook input >> nth=0', t); await pg.click('.newbook button'); await pg.wait_for_timeout(250)
     await pg.click('.brand'); await pg.wait_for_timeout(400)
     vis=await pg.evaluate("""()=>{const bar=document.querySelector('.books').getBoundingClientRect();const act=document.querySelector('.books .seg[aria-pressed=true]').getBoundingClientRect();const more=document.querySelector('.books .seg.more').getBoundingClientRect();return [act.left>=bar.left-1&&act.right<=bar.right+1, more.right<=bar.right+1&&more.left>=bar.left]}""")
     ok('aktives Buch + Bücher-Knopf sichtbar', all(vis), vis)
     await pg.screenshot(path=os.path.join(OUT, "uxfix_home.png"))
-    await pg.goto('http://127.0.0.1:8765/#books'); await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(OUT, "uxfix_books.png"))
-    await pg.goto('http://127.0.0.1:8765/#settings'); await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(OUT, "uxfix_settings.png"), full_page=True)
+    await pg.goto((BASE + '#books')); await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(OUT, "uxfix_books.png"))
+    await pg.goto((BASE + '#settings')); await pg.wait_for_timeout(300); await pg.screenshot(path=os.path.join(OUT, "uxfix_settings.png"), full_page=True)
     ok('keine JS-Fehler', not errs, errs[:3])
     await b.close()
   print('\n'.join(res))

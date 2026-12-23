@@ -21,9 +21,9 @@ async def main():
     pg.on('dialog', lambda d: asyncio.ensure_future(dlg(d)))
     pg.on('pageerror',lambda e:errs.append(str(e)))
     await pg.route('**/*',lambda r:r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
-    await pg.goto('http://127.0.0.1:8765/'); await pg.wait_for_timeout(700); await _welcome(pg)
+    await pg.goto(BASE); await pg.wait_for_timeout(700); await _welcome(pg)
     # override gives no points
-    await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#setup')); await pg.wait_for_timeout(300)
     await pg.click('.chip.mode:has-text("Eintippen")'); await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     p0=int(await pg.inner_text('#ptsN'))
     for k in range(5):
@@ -33,7 +33,7 @@ async def main():
     p1=int(await pg.inner_text('#ptsN')); ok('"x": keine Punkte', p1==p0, p1-p0)
     await pg.click('.runtop button:has-text("Beenden")'); await pg.click('.modal button:has-text("Beenden")'); await pg.wait_for_timeout(300)
     # those wrong-then-overridden answers are not hard words; now produce real mistakes
-    await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#setup')); await pg.wait_for_timeout(300)
     await pg.click('.chip.mode:has-text("Eintippen")'); await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     for k in range(6):
       await pg.fill('#ti','zzz'); await pg.click('.tf button'); await pg.wait_for_timeout(150)
@@ -52,10 +52,10 @@ async def main():
       if await pg.locator('.modal').count(): await pg.click('.modal button:has-text("Beenden")')
       await pg.click('.brand'); await pg.wait_for_timeout(300)
       await pg.screenshot(path=os.path.join(OUT, "hard_home.png"), full_page=True)
-      await pg.goto('http://127.0.0.1:8765/#words'); await pg.wait_for_timeout(300)
+      await pg.goto((BASE + '#words')); await pg.wait_for_timeout(300)
       ok('Vokabelliste markiert schwierige', 'schwierig ·' in await pg.inner_text('main'))
     # flash: no streak bonus
-    await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#setup')); await pg.wait_for_timeout(300)
     await pg.click('.chip.mode:has-text("Karteikarten")'); await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     p2=int(await pg.inner_text('#ptsN'))
     for k in range(10):

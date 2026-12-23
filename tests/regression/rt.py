@@ -4,6 +4,8 @@ import os, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 # Screenshots and temp files go here (not into the repo).
+# Where the app runs. run.sh sets REG_BASE; the default port avoids the common 8765.
+BASE = os.environ.get('REG_BASE', 'http://127.0.0.1:8791/')
 OUT = os.environ.get('REG_OUT') or os.path.join(tempfile.gettempdir(), 'vokabel-regression')
 os.makedirs(OUT, exist_ok=True)
 # Optional: CHROME=/path/to/chrome to use a specific browser instead of Playwright's Chromium.
@@ -27,7 +29,8 @@ async def advance(pg):
     await pg.wait_for_timeout(150)
     await skip_intro(pg)
 
-async def parent_unlock(pg, base='http://127.0.0.1:8765/'):
+async def parent_unlock(pg, base=None):
+    base = base or BASE
     """Unlock the parents area: tap the version number in the settings 10 times (in-memory, lost on reload)."""
     await pg.goto(base + '#settings'); await pg.wait_for_timeout(300)
     for _ in range(10):

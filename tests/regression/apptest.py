@@ -55,7 +55,7 @@ async def main():
     await pg.route('**/*',lambda r:r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
     await pg.clock.install()
     await pg.route(re.compile(r'/\.vite/deps/(three|tesseract)'), lambda r: r.abort())
-    await pg.goto('http://127.0.0.1:8765/'); await pg.wait_for_timeout(600); await _welcome(pg)
+    await pg.goto(BASE); await pg.wait_for_timeout(600); await _welcome(pg)
     await pg.click('.hero button:has-text("Weiterlernen")'); ok('Weiterlernen startet', await pg.locator('#q').count()==1)
     pts0=int(await pg.inner_text('#ptsN'))
     for k in range(6):

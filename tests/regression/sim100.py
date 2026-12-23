@@ -14,7 +14,6 @@ CLOCK = """
   class D extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + off()); } static now() { return RD.now() + off(); } }
   window.Date = D; })();
 """
-BASE = 'http://127.0.0.1:8765/'
 LOG = open(os.path.join(OUT, f'sim_{NAME}.log'), 'w')
 def log(*a):
     s = ' '.join(str(x) for x in a); LOG.write(s + '\n'); LOG.flush()

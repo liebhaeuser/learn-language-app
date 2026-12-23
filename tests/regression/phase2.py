@@ -16,7 +16,6 @@ CLOCK = """
   class D extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + off()); } static now() { return RD.now() + off(); } }
   window.Date = D; })();
 """
-BASE = 'http://127.0.0.1:8765/'
 
 async def data(pg):
     return await pg.evaluate("""() => new Promise(res => { const r = indexedDB.open('vokabeltraining', 1); r.onsuccess = () => { const g = r.result.transaction('kv').objectStore('kv').get('data'); g.onsuccess = () => res(g.result); }; })""")

@@ -20,9 +20,9 @@ async def main():
     pg=await ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
     await pg.route('**/*',lambda r:r.abort() if not r.request.url.startswith('http://127.0.0.1') else r.continue_())
-    await pg.goto('http://127.0.0.1:8765/'); await pg.wait_for_timeout(700); await _welcome(pg)
+    await pg.goto(BASE); await pg.wait_for_timeout(700); await _welcome(pg)
     # flash: max 15 per round
-    await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#setup')); await pg.wait_for_timeout(300)
     await pg.click('.chip.mode:has-text("Karteikarten")'); await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     p0=int(await pg.inner_text('#ptsN'))
     steps=[]; pp=p0

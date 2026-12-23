@@ -27,7 +27,7 @@ async def to_grid(pg):
         await pg.click('.runtop button:has-text("Beenden")'); await pg.wait_for_timeout(200)
         if await pg.locator('.modal button:has-text("Beenden")').count(): await pg.click('.modal button:has-text("Beenden")')
         await pg.wait_for_timeout(300)
-    await pg.goto('http://127.0.0.1:8765/#setup'); await pg.wait_for_timeout(300)
+    await pg.goto((BASE + '#setup')); await pg.wait_for_timeout(300)
     await pg.click('.chip.mode:has-text("Eintippen")'); await pg.click('button:has-text("Los geht")'); await pg.wait_for_timeout(300)
     for _ in range(40):
         await skip_intro(pg)
